@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: #f5f3ff;
+  --foreground: #0c0a1e;
+  --card: #ffffff;
+  --card-foreground: #0c0a1e;
+  --muted: #ede9fe;
+  --muted-foreground: #5b21b6;
+  --primary: #4f46e5;
+  --primary-foreground: #ffffff;
+  --destructive: #e11d48;
+  --success: #059669;
+  --warning: #d97706;
+  --border: #ddd6fe;
+  --ring: #a78bfa;
+  --sidebar: #0f0a1e;
+  --sidebar-foreground: #c4b5fd;
+}
+
+.dark {
+  --background: #09090f;
+  --foreground: #f0eeff;
+  --card: #110e1e;
+  --card-foreground: #f0eeff;
+  --muted: #1c1830;
+  --muted-foreground: #a78bfa;
+  --primary: #6366f1;
+  --primary-foreground: #ffffff;
+  --destructive: #fb2c36;
+  --success: #10b981;
+  --warning: #f59e0b;
+  --border: #2a2545;
+  --ring: #4f46e5;
+  --sidebar: #07060f;
+  --sidebar-foreground: #c4b5fd;
+}
+
+* {
+  border-color: var(--border);
+}
+
+body {
+  background: radial-gradient(ellipse at top right, rgba(99, 102, 241, 0.08), transparent 60%),
+    radial-gradient(ellipse at bottom left, rgba(124, 58, 237, 0.06), transparent 50%),
+    var(--background);
+  color: var(--foreground);
+  min-height: 100vh;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.3);
+}
+
+.dark input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.8);
+}

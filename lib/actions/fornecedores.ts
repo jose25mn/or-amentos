@@ -1,0 +1,44 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+
+import { prisma } from "@/lib/prisma";
+import { fornecedorSchema } from "@/lib/validations/fornecedor";
+
+export async function createFornecedorAction(payload: unknown) {
+  const parsed = fornecedorSchema.parse(payload);
+  await prisma.fornecedor.create({
+    data: {
+      ...parsed,
+      cnpj: parsed.cnpj || null,
+      telefone: parsed.telefone || null,
+      email: parsed.email || null,
+      categoria: parsed.categoria || null,
+      observacoes: parsed.observacoes || null,
+    },
+  });
+  revalidatePath("/fornecedores");
+  revalidatePath("/compras/nova");
+}
+
+export async function updateFornecedorAction(id: string, payload: unknown) {
+  const parsed = fornecedorSchema.parse(payload);
+  await prisma.fornecedor.update({
+    where: { id },
+    data: {
+      ...parsed,
+      cnpj: parsed.cnpj || null,
+      telefone: parsed.telefone || null,
+      email: parsed.email || null,
+      categoria: parsed.categoria || null,
+      observacoes: parsed.observacoes || null,
+    },
+  });
+  revalidatePath("/fornecedores");
+  revalidatePath(`/fornecedores/${id}`);
+}
+
+export async function deleteFornecedorAction(id: string) {
+  await prisma.fornecedor.delete({ where: { id } });
+  revalidatePath("/fornecedores");
+}

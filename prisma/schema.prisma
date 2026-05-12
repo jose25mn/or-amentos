@@ -1,0 +1,128 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  COMPRADOR
+  VENDEDOR
+  VIEWER
+}
+
+enum StatusCompra {
+  PENDENTE
+  CHEGOU
+  CANCELADO
+}
+
+enum FormaPagamento {
+  BOLETO
+  PIX
+  CARTAO_CREDITO
+  CARTAO_DEBITO
+  TRANSFERENCIA
+  DINHEIRO
+  CHEQUE
+  PARCELADO
+}
+
+enum StatusOrcamento {
+  EM_ANALISE
+  APROVADO
+  REPROVADO
+  AGUARDANDO_RETORNO
+  EM_EXECUCAO
+  CONCLUIDO
+  CANCELADO
+}
+
+model Usuario {
+  id                  String      @id @default(cuid())
+  nome                String
+  email               String      @unique
+  senhaHash           String
+  role                Role        @default(VIEWER)
+  ativo               Boolean     @default(true)
+  criadoEm            DateTime    @default(now())
+  atualizadoEm        DateTime    @updatedAt
+
+  comprasCriadas      Compra[]    @relation("ComprasCriadas")
+  orcamentosCriados   Orcamento[] @relation("OrcamentosCriados")
+  orcamentosAprovados Orcamento[] @relation("OrcamentosAprovados")
+}
+
+model Fornecedor {
+  id             String   @id @default(cuid())
+  nome           String
+  cnpj           String?  @unique
+  telefone       String?
+  email          String?
+  categoria      String?
+  prazoMedioDias Int?
+  avaliacao      Int?     @default(3)
+  observacoes    String?
+  ativo          Boolean  @default(true)
+  criadoEm       DateTime @default(now())
+  atualizadoEm   DateTime @updatedAt
+
+  compras Compra[]
+}
+
+model Cliente {
+  id           String   @id @default(cuid())
+  nome         String
+  cnpj         String?
+  telefone     String?
+  email        String?
+  observacoes  String?
+  ativo        Boolean  @default(true)
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  orcamentos Orcamento[]
+}
+
+model Compra {
+  id               String          @id @default(cuid())
+  fornecedorId     String
+  fornecedor       Fornecedor      @relation(fields: [fornecedorId], references: [id])
+  dataCompra       DateTime
+  prazoEntrega     DateTime?
+  status           StatusCompra    @default(PENDENTE)
+  formaPagamento   FormaPagamento
+  vencimentoBoleto DateTime?
+  valor            Decimal         @db.Decimal(10, 2)
+  observacoes      String?
+  criadoPorId      String
+  criadoPor        Usuario         @relation("ComprasCriadas", fields: [criadoPorId], references: [id])
+  criadoEm         DateTime        @default(now())
+  atualizadoEm     DateTime        @updatedAt
+}
+
+model Orcamento {
+  id                String          @id @default(cuid())
+  clienteId         String
+  cliente           Cliente         @relation(fields: [clienteId], references: [id])
+  dataOrcamento     DateTime        @default(now())
+  valor             Decimal         @db.Decimal(10, 2)
+  formaPagamento    FormaPagamento
+  temGarantia       Boolean         @default(false)
+  prazoGarantiaDias Int?
+  prazoIniciarDias  Int?
+  prazoEntregarDias Int?
+  oQueEstaIncluso   String?
+  status            StatusOrcamento @default(EM_ANALISE)
+  aprovadoPorId     String?
+  aprovadoPor       Usuario?        @relation("OrcamentosAprovados", fields: [aprovadoPorId], references: [id])
+  dataAprovacao     DateTime?
+  criadoPorId       String
+  criadoPor         Usuario         @relation("OrcamentosCriados", fields: [criadoPorId], references: [id])
+  observacoes       String?
+  criadoEm          DateTime        @default(now())
+  atualizadoEm      DateTime        @updatedAt
+}
