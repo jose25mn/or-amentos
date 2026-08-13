@@ -84,6 +84,23 @@ O job agendado da Netlify esta em [netlify/functions/alertas.ts](./netlify/funct
 
 Esse job reutiliza a mesma logica do endpoint [app/api/alertas/route.ts](./app/api/alertas/route.ts) via [lib/alertas.ts](./lib/alertas.ts).
 
+## Reputacao no Reclame Aqui
+
+Na tela de fornecedor, o CNPJ consulta a reputacao publica da empresa no Reclame Aqui (nota, selo, reclamacoes no semestre e percentual de resolvidas). O resultado fica em cache por 12 horas.
+
+A API do Reclame Aqui fica atras do Cloudflare, que barra o `fetch` nativo do Node pela impressao digital de TLS. Por isso o servidor precisa do `curl-impersonate`, que imita o handshake do Chrome:
+
+```bash
+curl -sL -o /tmp/ci.tar.gz https://github.com/lwthiker/curl-impersonate/releases/download/v0.6.1/curl-impersonate-v0.6.1.x86_64-linux-gnu.tar.gz
+mkdir -p /opt/curl-impersonate && tar -xzf /tmp/ci.tar.gz -C /opt/curl-impersonate
+```
+
+Notas:
+
+- O caminho padrao e `/opt/curl-impersonate/curl_chrome116` e pode ser trocado pela variavel `RA_CURL_IMPERSONATE`.
+- Sem o binario, a consulta cai para o leitor `r.jina.ai` e depois para o `fetch` nativo. O basico continua funcionando, mas os indicadores extras (respondidas, voltaria a negociar, nota do consumidor) dependem de um host que so responde via `curl-impersonate`.
+- Reinstalar o binario apos recriar o servidor, senao a funcionalidade degrada em silencio.
+
 ## Observacoes de producao
 
 - O build de producao deve passar antes do primeiro deploy.
