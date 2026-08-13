@@ -61,6 +61,7 @@ export function FornecedorForm({
   });
 
   const cnpjInformado = form.watch("cnpj") ?? "";
+  const nomeInformado = form.watch("nome") ?? "";
 
   // Pending attachments (only used in create mode)
   const [pendingAnexos, setPendingAnexos] = useState<PendingAnexo[]>([]);
@@ -175,7 +176,7 @@ export function FornecedorForm({
 
       <div className={compact ? "" : "md:col-span-2"}>
         {/* Fornecedor ja salvo com CNPJ ja chega com a reputacao carregada. */}
-        <ReclameAquiCard cnpj={cnpjInformado} autoConsultar={!isCreate} />
+        <ReclameAquiCard cnpj={cnpjInformado} nome={nomeInformado} autoConsultar={!isCreate} />
       </div>
 
       {showAnexos && (

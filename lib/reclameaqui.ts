@@ -34,11 +34,17 @@ export type CandidatoReclameAqui = {
   notaFinal: number | null;
 };
 
+/**
+ * "cnpj": o CNPJ bate inteiro com o cadastro do Reclame Aqui.
+ * "raiz": batem os 8 primeiros digitos, ou seja, e a mesma empresa em outra
+ * unidade (tipicamente a matriz, ja que o RA costuma cadastrar so ela).
+ */
+export type TipoConfirmacao = "cnpj" | "raiz";
+
 export type ResultadoReclameAqui =
   | {
       encontrado: true;
-      /** true quando o CNPJ bate com o cadastro do Reclame Aqui. */
-      confirmado: boolean;
+      confirmacao: TipoConfirmacao;
       empresa: EmpresaReclameAqui;
       candidatos: CandidatoReclameAqui[];
       consultadoEm: string;
@@ -56,6 +62,11 @@ export function normalizarCnpj(valor: string | null | undefined) {
 
 export function cnpjValido(valor: string | null | undefined) {
   return normalizarCnpj(valor).length === 14;
+}
+
+/** Os 8 primeiros digitos identificam a empresa; os demais, a unidade. */
+export function raizCnpj(valor: string | null | undefined) {
+  return normalizarCnpj(valor).slice(0, 8);
 }
 
 export function formatarCnpj(valor: string) {

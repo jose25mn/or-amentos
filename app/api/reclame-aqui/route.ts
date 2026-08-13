@@ -10,10 +10,14 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   }
 
-  const cnpj = new URL(request.url).searchParams.get("cnpj") ?? "";
+  const parametros = new URL(request.url).searchParams;
+  const cnpj = parametros.get("cnpj") ?? "";
+  // O nome cadastrado ajuda quando o CNPJ nao esta indexado no Reclame Aqui.
+  const nome = (parametros.get("nome") ?? "").slice(0, 120);
+
   if (!cnpjValido(cnpj)) {
     return NextResponse.json({ error: "Informe um CNPJ com 14 dígitos." }, { status: 400 });
   }
 
-  return NextResponse.json(await consultarReclameAqui(cnpj));
+  return NextResponse.json(await consultarReclameAqui(cnpj, nome));
 }

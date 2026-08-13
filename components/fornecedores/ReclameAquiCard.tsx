@@ -41,6 +41,13 @@ function inteiro(valor: number | null) {
   return valor === null ? "-" : valor.toLocaleString("pt-BR");
 }
 
+/**
+ * Abaixo de um volume mínimo de reclamações o Reclame Aqui não publica nota nem
+ * selo. Repetir o número interno aqui daria uma confiança que a própria fonte
+ * não dá — ainda mais quando sai "Sem reputação · 10/10".
+ */
+const SEM_NOTA_PUBLICA = new Set(["NO_INDEX", "UNDER_REVIEW"]);
+
 function indicadoresDisponiveis(empresa: EmpresaReclameAqui) {
   return [
     { rotulo: "Reclamações (6 meses)", bruto: empresa.totalReclamacoes, formatar: inteiro },
@@ -54,15 +61,24 @@ function indicadoresDisponiveis(empresa: EmpresaReclameAqui) {
 
 export function ReclameAquiCard({
   cnpj,
+  nome,
   autoConsultar = false,
 }: {
   cnpj: string;
+  /** Usado como termo de busca quando o CNPJ não está indexado no Reclame Aqui. */
+  nome?: string;
   autoConsultar?: boolean;
 }) {
   const [resultado, setResultado] = useState<ResultadoReclameAqui | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const cnpjConsultado = useRef<string | null>(null);
+
+  // Lido só na hora da consulta: digitar o nome não deve disparar nova busca.
+  const nomeAtual = useRef(nome);
+  useEffect(() => {
+    nomeAtual.current = nome;
+  }, [nome]);
 
   const valido = cnpjValido(cnpj);
 
@@ -74,7 +90,9 @@ export function ReclameAquiCard({
     setErro(null);
 
     try {
-      const resposta = await fetch(`/api/reclame-aqui?cnpj=${encodeURIComponent(cnpj)}`);
+      const busca = new URLSearchParams({ cnpj });
+      if (nomeAtual.current?.trim()) busca.set("nome", nomeAtual.current.trim());
+      const resposta = await fetch(`/api/reclame-aqui?${busca}`);
       if (!resposta.ok) {
         const corpo = (await resposta.json().catch(() => null)) as { error?: string } | null;
         setErro(corpo?.error ?? "Não foi possível consultar o Reclame Aqui.");
@@ -176,14 +194,27 @@ export function ReclameAquiCard({
               )}
             >
               {resultado.empresa.reputacaoLabel}
-              {resultado.empresa.notaFinal !== null && ` · ${resultado.empresa.notaFinal}/10`}
+              {!SEM_NOTA_PUBLICA.has(resultado.empresa.reputacaoStatus) &&
+                resultado.empresa.notaFinal !== null &&
+                ` · ${resultado.empresa.notaFinal}/10`}
             </span>
           </div>
 
-          {!resultado.confirmado && (
-            <p className="mt-3 flex items-center gap-2 text-xs text-amber-600 dark:text-amber-400">
-              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-              O CNPJ não confere com o cadastro do Reclame Aqui — confirme se é a mesma empresa.
+          {SEM_NOTA_PUBLICA.has(resultado.empresa.reputacaoStatus) && (
+            <p className="mt-3 text-xs text-[var(--muted-foreground)]">
+              A empresa tem página no Reclame Aqui, mas o volume de reclamações é baixo demais para
+              gerar nota e selo. Os números abaixo são a base bruta — avalie com cautela.
+            </p>
+          )}
+
+          {resultado.confirmacao === "raiz" && (
+            <p className="mt-3 flex items-start gap-2 text-xs text-amber-600 dark:text-amber-400">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>
+                Mesma empresa, outra unidade: o Reclame Aqui cadastra o CNPJ{" "}
+                <strong>{resultado.empresa.cnpj ? formatarCnpj(resultado.empresa.cnpj) : "—"}</strong>
+                {" "}(normalmente a matriz). A reputação abaixo é da empresa como um todo.
+              </span>
             </p>
           )}
 
@@ -196,7 +227,8 @@ export function ReclameAquiCard({
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-[var(--muted-foreground)]">
-              {resultado.empresa.notaConsumidor !== null &&
+              {!SEM_NOTA_PUBLICA.has(resultado.empresa.reputacaoStatus) &&
+                resultado.empresa.notaConsumidor !== null &&
                 `Nota do consumidor: ${resultado.empresa.notaConsumidor}/10 · `}
               {resultado.empresa.reclamacoes30Dias !== null &&
                 `${inteiro(resultado.empresa.reclamacoes30Dias)} nos últimos 30 dias`}

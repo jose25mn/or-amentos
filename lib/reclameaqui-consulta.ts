@@ -4,9 +4,11 @@ import { promisify } from "node:util";
 
 import {
   normalizarCnpj,
+  raizCnpj,
   type CandidatoReclameAqui,
   type EmpresaReclameAqui,
   type ResultadoReclameAqui,
+  type TipoConfirmacao,
 } from "@/lib/reclameaqui";
 
 const execFileAsync = promisify(execFile);
@@ -147,6 +149,13 @@ function paraNumero(valor: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** O Reclame Aqui usa "--" como placeholder de campo vazio. */
+function paraTexto(valor: unknown): string | null {
+  if (typeof valor !== "string") return null;
+  const limpo = valor.trim();
+  return limpo && limpo !== "--" ? limpo : null;
+}
+
 function normalizarReputacao(valor: unknown) {
   const bruto = String(valor ?? "").toUpperCase().trim();
   const status = ALIAS_REPUTACAO[bruto] ?? bruto;
@@ -200,7 +209,7 @@ function paraEmpresa(empresa: EmpresaBruta, cnpj: string): EmpresaReclameAqui {
   const reputacao = normalizarReputacao(empresa.reputation);
   const segmento =
     [empresa.mainSegmentTitle, empresa.segmentTitle]
-      .map((s) => (typeof s === "string" ? s.trim() : ""))
+      .map(paraTexto)
       .filter(Boolean)
       .join(" · ") || null;
 
@@ -209,11 +218,11 @@ function paraEmpresa(empresa: EmpresaBruta, cnpj: string): EmpresaReclameAqui {
     nome: String(empresa.name ?? "").trim(),
     shortname,
     urlReclameAqui: `${SITE_BASE}/${shortname}/`,
-    logo: typeof empresa.logo === "string" && empresa.logo ? empresa.logo : null,
+    logo: paraTexto(empresa.logo),
     cnpj: documentos.includes(cnpj) ? cnpj : (documentos[0] ?? null),
     segmento,
-    cidade: typeof empresa.city === "string" && empresa.city ? empresa.city : null,
-    uf: typeof empresa.state === "string" && empresa.state ? empresa.state : null,
+    cidade: paraTexto(empresa.city),
+    uf: paraTexto(empresa.state),
     verificada: empresa.hasVerificada === true || empresa.ravLabel === "SHOW_VERIFIED",
     reputacaoStatus: reputacao.status,
     reputacaoLabel: reputacao.label,
@@ -267,6 +276,58 @@ function ordenarPorRelevancia(empresas: EmpresaBruta[]): EmpresaBruta[] {
   return [...empresas].sort((a, b) => (paraNumero(b.count) ?? 0) - (paraNumero(a.count) ?? 0));
 }
 
+// Palavras que aparecem em quase toda razao social e so diluem a busca.
+const RUIDO_RAZAO_SOCIAL = new Set([
+  "ltda", "sa", "s", "a", "me", "epp", "eireli", "cia", "industria", "comercio",
+  "distribuidora", "importadora", "exportadora", "produtos", "servicos",
+  "representacoes", "e", "de", "da", "do", "dos", "das", "grupo", "brasil",
+]);
+
+/**
+ * O indice de CNPJ do Reclame Aqui so cobre empresas verificadas, entao o nome
+ * e o caminho principal para fornecedor pequeno. Nome comprido derruba a busca
+ * ("Bausch Lomb" acha; "Bausch Lomb industria otica" nao), por isso vamos do
+ * termo enxuto para o mais completo.
+ */
+function termosDeBusca(nome: string): string[] {
+  const limpo = nome
+    .normalize("NFD") // separa a acentuacao da letra base
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ") // remove acentos soltos e pontuacao de uma vez
+    .replace(/\s+/g, " ")
+    .trim();
+
+  const tokens = limpo.split(" ").filter((t) => t && !RUIDO_RAZAO_SOCIAL.has(t));
+  const termos = [
+    tokens.slice(0, 3).join(" "),
+    tokens.slice(0, 2).join(" "),
+    tokens[0] ?? "",
+    nome.trim(),
+  ];
+
+  return [...new Set(termos.filter((t) => t.length >= 3))];
+}
+
+/** Procura, na mesma leva de resultados, primeiro o CNPJ inteiro e depois a raiz. */
+function casar(
+  empresas: EmpresaBruta[],
+  cnpj: string,
+): { empresa: EmpresaBruta; confirmacao: TipoConfirmacao } | null {
+  const raiz = raizCnpj(cnpj);
+
+  const exatas = empresas.filter((e) => documentosDe(e).includes(cnpj));
+  if (exatas.length > 0) {
+    return { empresa: ordenarPorRelevancia(exatas)[0], confirmacao: "cnpj" };
+  }
+
+  const mesmaRaiz = empresas.filter((e) => documentosDe(e).some((d) => d.slice(0, 8) === raiz));
+  if (mesmaRaiz.length > 0) {
+    return { empresa: ordenarPorRelevancia(mesmaRaiz)[0], confirmacao: "raiz" };
+  }
+
+  return null;
+}
+
 /** Razao social / nome fantasia na Receita, usados quando o CNPJ nao bate direto. */
 async function nomesNaReceita(cnpj: string): Promise<string[]> {
   try {
@@ -284,7 +345,10 @@ async function nomesNaReceita(cnpj: string): Promise<string[]> {
   }
 }
 
-export async function consultarReclameAqui(cnpjBruto: string): Promise<ResultadoReclameAqui> {
+export async function consultarReclameAqui(
+  cnpjBruto: string,
+  nomeCadastrado?: string,
+): Promise<ResultadoReclameAqui> {
   const cnpj = normalizarCnpj(cnpjBruto);
   const consultadoEm = new Date().toISOString();
 
@@ -292,10 +356,12 @@ export async function consultarReclameAqui(cnpjBruto: string): Promise<Resultado
     return { encontrado: false, motivo: "CNPJ inválido.", candidatos: [], consultadoEm };
   }
 
-  const emCache = cache.get(cnpj);
+  const chaveCache = `${cnpj}|${(nomeCadastrado ?? "").trim().toLowerCase()}`;
+  const emCache = cache.get(chaveCache);
   if (emCache && emCache.expiraEm > Date.now()) return emCache.resultado;
 
-  // 1) A busca do Reclame Aqui indexa o CNPJ, entao o proprio numero costuma resolver.
+  // 1) Busca pelo proprio CNPJ. So resolve para empresa verificada, porque o
+  // indice de documento do Reclame Aqui nao cobre cadastro nao reivindicado.
   const porCnpj = await pesquisar(cnpj);
 
   if (porCnpj === null) {
@@ -308,31 +374,36 @@ export async function consultarReclameAqui(cnpjBruto: string): Promise<Resultado
     };
   }
 
-  let escolhida = ordenarPorRelevancia(porCnpj.filter((e) => documentosDe(e).includes(cnpj)))[0];
-  let outras = porCnpj.filter((e) => e !== escolhida);
+  let acerto = casar(porCnpj, cnpj);
+  let outras = porCnpj;
 
-  // 2) Sem match por CNPJ, tenta pelo nome da Receita e confere o documento.
-  if (!escolhida) {
-    for (const nome of await nomesNaReceita(cnpj)) {
-      const achados = await pesquisar(nome);
+  // 2) Caminho principal para fornecedor pequeno: procura pelo nome e so aceita
+  // o resultado se algum documento devolvido bater com o CNPJ ou com a raiz.
+  if (!acerto) {
+    const termos = [
+      ...(nomeCadastrado ? termosDeBusca(nomeCadastrado) : []),
+      ...(await nomesNaReceita(cnpj)).flatMap(termosDeBusca),
+    ];
+
+    for (const termo of [...new Set(termos)]) {
+      const achados = await pesquisar(termo);
       if (!achados?.length) continue;
       if (outras.length === 0) outras = achados;
 
-      const confirmadas = achados.filter((e) => documentosDe(e).includes(cnpj));
-      if (confirmadas.length > 0) {
-        escolhida = ordenarPorRelevancia(confirmadas)[0];
-        outras = achados.filter((e) => e !== escolhida);
+      acerto = casar(achados, cnpj);
+      if (acerto) {
+        outras = achados;
         break;
       }
     }
   }
 
-  const resultado: ResultadoReclameAqui = escolhida
+  const resultado: ResultadoReclameAqui = acerto
     ? {
         encontrado: true,
-        confirmado: true,
-        empresa: await enriquecer(paraEmpresa(escolhida, cnpj)),
-        candidatos: outras.slice(0, 5).map(paraCandidato),
+        confirmacao: acerto.confirmacao,
+        empresa: await enriquecer(paraEmpresa(acerto.empresa, cnpj)),
+        candidatos: outras.filter((e) => e !== acerto.empresa).slice(0, 5).map(paraCandidato),
         consultadoEm,
       }
     : {
@@ -342,6 +413,6 @@ export async function consultarReclameAqui(cnpjBruto: string): Promise<Resultado
         consultadoEm,
       };
 
-  cache.set(cnpj, { expiraEm: Date.now() + CACHE_TTL_MS, resultado });
+  cache.set(chaveCache, { expiraEm: Date.now() + CACHE_TTL_MS, resultado });
   return resultado;
 }
