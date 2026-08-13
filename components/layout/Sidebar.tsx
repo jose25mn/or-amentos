@@ -1,45 +1,54 @@
 import Link from "next/link";
-import { BarChart3, Building2, FileText, LayoutDashboard, Settings, ShoppingCart, Users, Zap } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { Building2, ClipboardList, FileText, LayoutDashboard, PackagePlus, ShoppingCart, Wrench, Zap } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-export const navItems = [
+type NavItem = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  hideFor?: string[];
+  roles?: string[];
+};
+
+const baseNavItems: NavItem[] = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/orcamentos/compras", label: "Orçamentos de compras", icon: FileText, hideFor: ["COMPRADOR"] },
+  { href: "/orcamentos/manutencoes", label: "Orçamentos de manutenções", icon: ClipboardList, hideFor: ["COMPRADOR"] },
   { href: "/compras", label: "Compras", icon: ShoppingCart, hideFor: ["VENDEDOR"] },
-  { href: "/orcamentos", label: "Orçamentos", icon: FileText, hideFor: ["COMPRADOR"] },
+  { href: "/pedidos", label: "Pedidos", icon: PackagePlus },
   { href: "/fornecedores", label: "Fornecedores", icon: Building2, hideFor: ["VENDEDOR"] },
-  { href: "/clientes", label: "Clientes", icon: Users, hideFor: ["COMPRADOR"] },
-  { href: "/relatorios", label: "Relatórios", icon: BarChart3 },
-  { href: "/configuracoes", label: "Configurações", icon: Settings, roles: ["ADMIN"] },
-].map((item) => ({
+  { href: "/manutencoes", label: "Manutenções", icon: Wrench },
+];
+
+export const navItems = baseNavItems.map((item) => ({
   ...item,
   roles: item.roles ?? ["ADMIN", "COMPRADOR", "VENDEDOR", "VIEWER"].filter((role) => !item.hideFor?.includes(role)),
 }));
 
 export function Sidebar({ pathname, role }: { pathname: string; role: string }) {
-  const mainItems = navItems.filter((item) => item.roles.includes(role) && item.href !== "/configuracoes");
-  const settingsItem = navItems.find((item) => item.href === "/configuracoes" && item.roles.includes(role));
+  const mainItems = navItems.filter((item) => item.roles.includes(role));
 
   return (
-    <aside
-      className="hidden w-64 shrink-0 flex-col md:flex"
-      style={{ background: "linear-gradient(180deg, #0f0a1e 0%, #130e28 60%, #0f0a1e 100%)" }}
-    >
-      {/* Logo */}
-      <div className="flex items-center gap-3 border-b border-white/8 px-5 py-5">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/20 ring-1 ring-indigo-400/20">
-          <Zap className="h-5 w-5 text-indigo-300" />
-        </div>
-        <div>
-          <p className="text-sm font-semibold text-white">OrçamentP</p>
-          <p className="text-[10px] text-indigo-400/60">Operações internas</p>
+    <aside className="hidden w-72 shrink-0 flex-col border-r border-slate-200/60 bg-white/42 backdrop-blur-2xl md:flex dark:border-white/8 dark:bg-white/4">
+      <div className="px-4 py-4">
+        <div className="rounded-[30px] border border-white/50 bg-white/45 p-4 shadow-[0_18px_40px_-28px_rgba(15,23,32,0.35)] dark:border-white/8 dark:bg-white/4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-[20px] bg-teal-600/12 shadow-inner dark:bg-teal-400/12">
+              <Zap className="h-5 w-5 text-teal-700 dark:text-teal-300" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-slate-900 dark:text-white">orçamento</p>
+              <p className="text-[11px] uppercase tracking-[0.2em] text-slate-500 dark:text-white/45">painel interno</p>
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Nav principal */}
-      <nav className="flex-1 px-3 py-4">
-        <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-widest text-indigo-400/40">Menu</p>
-        <div className="space-y-0.5">
+      <nav className="flex-1 px-4 py-2">
+        <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.24em] text-slate-400 dark:text-white/30">Menu</p>
+        <div className="space-y-1.5">
           {mainItems.map((item) => {
             const active = pathname === item.href || (item.href !== "/" && pathname.startsWith(`${item.href}/`));
             return (
@@ -47,59 +56,36 @@ export function Sidebar({ pathname, role }: { pathname: string; role: string }) 
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
+                  "group flex items-center gap-3 rounded-[22px] px-3.5 py-3 text-sm font-medium transition-all",
                   active
-                    ? "bg-indigo-500/20 text-white"
-                    : "text-indigo-200/50 hover:bg-white/5 hover:text-indigo-100",
+                    ? "bg-teal-600/10 text-slate-950 shadow-[0_14px_28px_-24px_rgba(15,118,110,0.35)] dark:bg-teal-400/10 dark:text-white"
+                    : "text-slate-500 hover:bg-white/55 hover:text-slate-900 dark:text-white/52 dark:hover:bg-white/6 dark:hover:text-white",
                 )}
               >
                 <div
                   className={cn(
-                    "flex h-7 w-7 items-center justify-center rounded-lg transition-all",
-                    active ? "bg-indigo-500/30" : "group-hover:bg-white/8",
+                    "flex h-9 w-9 items-center justify-center rounded-2xl transition-all",
+                    active
+                      ? "bg-teal-600/12 dark:bg-teal-400/12"
+                      : "bg-transparent group-hover:bg-slate-100 dark:group-hover:bg-white/7",
                   )}
                 >
                   <item.icon
-                    className={cn("h-4 w-4", active ? "text-indigo-300" : "text-indigo-300/50 group-hover:text-indigo-200")}
+                    className={cn(
+                      "h-4.5 w-4.5",
+                      active
+                        ? "text-teal-700 dark:text-teal-300"
+                        : "text-slate-400 group-hover:text-slate-800 dark:text-white/58 dark:group-hover:text-white",
+                    )}
                   />
                 </div>
                 <span className="flex-1">{item.label}</span>
-                {active && <div className="h-1.5 w-1.5 rounded-full bg-indigo-400" />}
+                {active ? <div className="h-2 w-2 rounded-full bg-teal-600 dark:bg-teal-300" /> : null}
               </Link>
             );
           })}
         </div>
       </nav>
-
-      {/* Configurações no rodapé */}
-      {settingsItem && (
-        <div className="border-t border-white/8 px-3 py-3">
-          <Link
-            href={settingsItem.href}
-            className={cn(
-              "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
-              pathname === settingsItem.href
-                ? "bg-indigo-500/20 text-white"
-                : "text-indigo-200/50 hover:bg-white/5 hover:text-indigo-100",
-            )}
-          >
-            <div
-              className={cn(
-                "flex h-7 w-7 items-center justify-center rounded-lg transition-all",
-                pathname === settingsItem.href ? "bg-indigo-500/30" : "group-hover:bg-white/8",
-              )}
-            >
-              <settingsItem.icon
-                className={cn(
-                  "h-4 w-4",
-                  pathname === settingsItem.href ? "text-indigo-300" : "text-indigo-300/50 group-hover:text-indigo-200",
-                )}
-              />
-            </div>
-            {settingsItem.label}
-          </Link>
-        </div>
-      )}
     </aside>
   );
 }

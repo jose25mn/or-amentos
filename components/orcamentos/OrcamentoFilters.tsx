@@ -11,7 +11,6 @@ type FilterState = {
   search: string;
   status: string;
   formaPagamento: string;
-  clienteId: string;
   dataInicio: string;
   dataFim: string;
 };
@@ -19,15 +18,13 @@ type FilterState = {
 export function OrcamentoFilters({
   filters,
   onChange,
-  clientes,
 }: {
   filters: FilterState;
   onChange: (next: FilterState) => void;
-  clientes: { id: string; nome: string }[];
 }) {
   return (
-    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
-      <SearchInput value={filters.search} onChange={(search) => onChange({ ...filters, search })} placeholder="Buscar por cliente" />
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <SearchInput value={filters.search} onChange={(search) => onChange({ ...filters, search })} placeholder="Buscar por orçamento" />
       <Select value={filters.status} onChange={(event) => onChange({ ...filters, status: event.target.value })}>
         <option value="">Todos os status</option>
         {Object.values(StatusOrcamento).map((status) => (
@@ -41,14 +38,6 @@ export function OrcamentoFilters({
         {Object.values(FormaPagamento).map((forma) => (
           <option key={forma} value={forma}>
             {formaPagamentoLabels[forma]}
-          </option>
-        ))}
-      </Select>
-      <Select value={filters.clienteId} onChange={(event) => onChange({ ...filters, clienteId: event.target.value })}>
-        <option value="">Todos os clientes</option>
-        {clientes.map((cliente) => (
-          <option key={cliente.id} value={cliente.id}>
-            {cliente.nome}
           </option>
         ))}
       </Select>

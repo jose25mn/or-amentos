@@ -16,17 +16,17 @@ export function Button({
   return (
     <button
       className={cn(
-        "inline-flex items-center justify-center rounded-xl border text-sm font-medium transition-all disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex items-center justify-center rounded-[999px] border text-sm font-medium transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-50",
         variant === "default" &&
-          "border-transparent bg-gradient-to-br from-indigo-500 to-violet-600 px-4 py-2 text-white shadow-sm hover:opacity-90 hover:shadow-md hover:shadow-indigo-500/20",
-        variant === "outline" && "bg-transparent px-4 py-2 hover:bg-[var(--muted)]",
-        variant === "ghost" && "border-transparent px-4 py-2 hover:bg-[var(--muted)]",
+          "border-transparent bg-[color:color-mix(in_srgb,var(--primary)_82%,white_18%)] px-4 py-2 text-[var(--primary-foreground)] shadow-[0_12px_30px_-18px_rgba(15,118,110,0.7)] hover:-translate-y-0.5 hover:bg-[color:color-mix(in_srgb,var(--primary)_88%,white_12%)]",
+        variant === "outline" && "border-[var(--border)] bg-white/28 px-4 py-2 backdrop-blur-sm hover:bg-white/45 dark:bg-white/4 dark:hover:bg-white/7",
+        variant === "ghost" && "border-transparent px-4 py-2 hover:bg-white/35 dark:hover:bg-white/6",
         variant === "destructive" &&
-          "border-transparent bg-gradient-to-br from-rose-500 to-red-600 px-4 py-2 text-white shadow-sm hover:opacity-90",
-        variant === "secondary" && "border-transparent bg-[var(--muted)] px-4 py-2 hover:opacity-80",
+          "border-transparent bg-[color:color-mix(in_srgb,var(--destructive)_88%,white_12%)] px-4 py-2 text-white shadow-[0_12px_30px_-18px_rgba(220,38,38,0.65)] hover:-translate-y-0.5",
+        variant === "secondary" && "border-transparent bg-white/34 px-4 py-2 backdrop-blur-sm hover:bg-white/50 dark:bg-white/6 dark:hover:bg-white/10",
         size === "sm" && "px-3 py-1.5 text-xs",
         size === "lg" && "px-5 py-3",
-        size === "icon" && "h-10 w-10",
+        size === "icon" && "h-10 w-10 rounded-2xl",
         className,
       )}
       {...props}

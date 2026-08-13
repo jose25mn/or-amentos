@@ -3,57 +3,138 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #f5f3ff;
-  --foreground: #0c0a1e;
-  --card: #ffffff;
-  --card-foreground: #0c0a1e;
-  --muted: #ede9fe;
-  --muted-foreground: #5b21b6;
-  --primary: #4f46e5;
-  --primary-foreground: #ffffff;
-  --destructive: #e11d48;
-  --success: #059669;
+  --background: #f4f7f8;
+  --foreground: #0f1720;
+  --card: rgba(255, 255, 255, 0.62);
+  --card-foreground: #0f1720;
+  --muted: rgba(255, 255, 255, 0.42);
+  --muted-foreground: #637381;
+  --primary: #0f766e;
+  --primary-foreground: #f7fffe;
+  --destructive: #dc2626;
+  --success: #0f766e;
   --warning: #d97706;
-  --border: #ddd6fe;
-  --ring: #a78bfa;
-  --sidebar: #0f0a1e;
-  --sidebar-foreground: #c4b5fd;
+  --border: rgba(15, 23, 32, 0.08);
+  --ring: rgba(15, 118, 110, 0.18);
+  --sidebar: rgba(10, 18, 26, 0.82);
+  --sidebar-foreground: #e5eef2;
 }
 
 .dark {
-  --background: #09090f;
-  --foreground: #f0eeff;
-  --card: #110e1e;
-  --card-foreground: #f0eeff;
-  --muted: #1c1830;
-  --muted-foreground: #a78bfa;
-  --primary: #6366f1;
-  --primary-foreground: #ffffff;
-  --destructive: #fb2c36;
-  --success: #10b981;
+  --background: #0a1014;
+  --foreground: #edf3f5;
+  --card: rgba(18, 25, 31, 0.58);
+  --card-foreground: #edf3f5;
+  --muted: rgba(255, 255, 255, 0.04);
+  --muted-foreground: #8da0ab;
+  --primary: #2dd4bf;
+  --primary-foreground: #06211e;
+  --destructive: #ef4444;
+  --success: #2dd4bf;
   --warning: #f59e0b;
-  --border: #2a2545;
-  --ring: #4f46e5;
-  --sidebar: #07060f;
-  --sidebar-foreground: #c4b5fd;
+  --border: rgba(255, 255, 255, 0.09);
+  --ring: rgba(45, 212, 191, 0.16);
+  --sidebar: rgba(6, 10, 14, 0.8);
+  --sidebar-foreground: #edf3f5;
 }
 
 * {
   border-color: var(--border);
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
-  background: radial-gradient(ellipse at top right, rgba(99, 102, 241, 0.08), transparent 60%),
-    radial-gradient(ellipse at bottom left, rgba(124, 58, 237, 0.06), transparent 50%),
-    var(--background);
-  color: var(--foreground);
   min-height: 100vh;
+  color: var(--foreground);
+  background:
+    radial-gradient(circle at top left, rgba(45, 212, 191, 0.12), transparent 24%),
+    radial-gradient(circle at top right, rgba(15, 118, 110, 0.08), transparent 20%),
+    linear-gradient(180deg, #f8fbfc 0%, #f4f7f8 55%, #edf2f4 100%);
+}
+
+.dark body {
+  background:
+    radial-gradient(circle at top left, rgba(45, 212, 191, 0.1), transparent 20%),
+    radial-gradient(circle at bottom right, rgba(45, 212, 191, 0.06), transparent 18%),
+    linear-gradient(180deg, #0d1419 0%, #0a1014 55%, #090d11 100%);
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(15, 23, 32, 0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 23, 32, 0.02) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.55), transparent 88%);
+}
+
+.dark body::before {
+  background-image:
+    linear-gradient(rgba(237, 243, 245, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(237, 243, 245, 0.03) 1px, transparent 1px);
+}
+
+input,
+select,
+textarea {
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    background-color 160ms ease,
+    transform 160ms ease;
+}
+
+input:focus,
+select:focus,
+textarea:focus,
+button:focus-visible,
+a:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px var(--ring);
 }
 
 input[type="date"]::-webkit-calendar-picker-indicator {
-  filter: invert(0.3);
+  filter: invert(0.25);
 }
 
 .dark input[type="date"]::-webkit-calendar-picker-indicator {
-  filter: invert(0.8);
+  filter: invert(0.92);
+}
+
+@keyframes christmas-alert-pulse {
+  0% {
+    border-color: #ef4444;
+    box-shadow: 0 0 34px rgba(239, 68, 68, 0.85), 0 0 0 8px rgba(34, 197, 94, 0.18);
+    transform: scale(1);
+  }
+  25% {
+    border-color: #22c55e;
+    box-shadow: 0 0 42px rgba(34, 197, 94, 0.85), 0 0 0 10px rgba(250, 204, 21, 0.2);
+    transform: scale(1.01);
+  }
+  50% {
+    border-color: #facc15;
+    box-shadow: 0 0 48px rgba(250, 204, 21, 0.9), 0 0 0 12px rgba(239, 68, 68, 0.22);
+    transform: scale(1);
+  }
+  75% {
+    border-color: #38bdf8;
+    box-shadow: 0 0 42px rgba(56, 189, 248, 0.82), 0 0 0 10px rgba(34, 197, 94, 0.2);
+    transform: scale(1.01);
+  }
+  100% {
+    border-color: #ef4444;
+    box-shadow: 0 0 34px rgba(239, 68, 68, 0.85), 0 0 0 8px rgba(34, 197, 94, 0.18);
+    transform: scale(1);
+  }
+}
+
+.christmas-alert {
+  animation: christmas-alert-pulse 0.9s infinite;
 }

@@ -25,7 +25,7 @@ export function RelatoriosClient({
 }) {
   const [periodo, setPeriodo] = useState({ inicio: "", fim: "" });
   const [compraFiltro, setCompraFiltro] = useState({ fornecedorId: "", status: "", formaPagamento: "" });
-  const [orcamentoFiltro, setOrcamentoFiltro] = useState({ clienteId: "", status: "" });
+  const [orcamentoFiltro, setOrcamentoFiltro] = useState({ status: "" });
 
   const comprasFiltradas = useMemo(
     () =>
@@ -45,7 +45,6 @@ export function RelatoriosClient({
       orcamentos.filter((item) => {
         if (periodo.inicio && new Date(item.dataOrcamento) < new Date(periodo.inicio)) return false;
         if (periodo.fim && new Date(item.dataOrcamento) > new Date(periodo.fim)) return false;
-        if (orcamentoFiltro.clienteId && item.clienteId !== orcamentoFiltro.clienteId) return false;
         if (orcamentoFiltro.status && item.status !== orcamentoFiltro.status) return false;
         return true;
       }),
@@ -117,14 +116,6 @@ export function RelatoriosClient({
         </ReportCard>
 
         <ReportCard title="Relatório de orçamentos">
-          <Select value={orcamentoFiltro.clienteId} onChange={(event) => setOrcamentoFiltro((state) => ({ ...state, clienteId: event.target.value }))}>
-            <option value="">Todos os clientes</option>
-            {clientes.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.nome}
-              </option>
-            ))}
-          </Select>
           <Select value={orcamentoFiltro.status} onChange={(event) => setOrcamentoFiltro((state) => ({ ...state, status: event.target.value }))}>
             <option value="">Todos os status</option>
             {Array.from(new Set(orcamentos.map((item) => item.status))).map((status) => (
@@ -134,7 +125,7 @@ export function RelatoriosClient({
             ))}
           </Select>
           <ExportButton filename="relatorio-orcamentos.csv" rows={orcamentosFiltrados.map((item) => ({
-            Cliente: item.clienteNome,
+            Orcamento: item.nome,
             Data: formatDate(item.dataOrcamento),
             Status: item.status,
             Valor: formatCurrency(item.valor),

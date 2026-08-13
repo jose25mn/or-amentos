@@ -16,6 +16,7 @@ enum Role {
 
 enum StatusCompra {
   PENDENTE
+  PAGO
   CHEGOU
   CANCELADO
 }
@@ -31,6 +32,15 @@ enum FormaPagamento {
   PARCELADO
 }
 
+enum FrequenciaRecorrencia {
+  SEMANAL
+  MENSAL
+  BIMESTRAL
+  TRIMESTRAL
+  SEMESTRAL
+  ANUAL
+}
+
 enum StatusOrcamento {
   EM_ANALISE
   APROVADO
@@ -39,6 +49,34 @@ enum StatusOrcamento {
   EM_EXECUCAO
   CONCLUIDO
   CANCELADO
+}
+
+enum StatusManutencao {
+  ABERTA
+  EM_ANDAMENTO
+  AGUARDANDO_PECA
+  CONCLUIDA
+  CANCELADA
+}
+
+enum PrioridadeManutencao {
+  BAIXA
+  MEDIA
+  ALTA
+  CRITICA
+}
+
+enum TipoOrcamento {
+  COMPRA
+  MANUTENCAO
+}
+
+enum StatusPedido {
+  SOLICITADO
+  EM_ANALISE
+  APROVADO
+  RECUSADO
+  ATENDIDO
 }
 
 model Usuario {
@@ -52,6 +90,7 @@ model Usuario {
   atualizadoEm        DateTime    @updatedAt
 
   comprasCriadas      Compra[]    @relation("ComprasCriadas")
+  manutencoesCriadas  Manutencao[] @relation("ManutencoesCriadas")
   orcamentosCriados   Orcamento[] @relation("OrcamentosCriados")
   orcamentosAprovados Orcamento[] @relation("OrcamentosAprovados")
 }
@@ -71,6 +110,19 @@ model Fornecedor {
   atualizadoEm   DateTime @updatedAt
 
   compras Compra[]
+  anexos  FornecedorAnexo[]
+}
+
+model FornecedorAnexo {
+  id           String     @id @default(cuid())
+  fornecedorId String
+  fornecedor   Fornecedor @relation(fields: [fornecedorId], references: [id], onDelete: Cascade)
+  nome         String
+  nomeArquivo  String
+  mimeType     String
+  tamanho      Int
+  caminho      String
+  criadoEm    DateTime   @default(now())
 }
 
 model Cliente {
@@ -89,6 +141,7 @@ model Cliente {
 
 model Compra {
   id               String          @id @default(cuid())
+  nome             String
   fornecedorId     String
   fornecedor       Fornecedor      @relation(fields: [fornecedorId], references: [id])
   dataCompra       DateTime
@@ -96,20 +149,54 @@ model Compra {
   status           StatusCompra    @default(PENDENTE)
   formaPagamento   FormaPagamento
   vencimentoBoleto DateTime?
+  recorrente       Boolean         @default(false)
+  frequenciaRecorrencia FrequenciaRecorrencia @default(MENSAL)
+  avisoDiasAntes   Int             @default(3)
+  notificarEmail   Boolean         @default(true)
+  notificarWhatsapp Boolean        @default(false)
+  whatsappDestino  String?
+  ultimoVencimentoNotificado DateTime?
   valor            Decimal         @db.Decimal(10, 2)
+  frete            Decimal         @default(0) @db.Decimal(10, 2)
+  recebidoPor      String?
+  recebidoEm       DateTime?
+  recebimentoOk    Boolean?
   observacoes      String?
   criadoPorId      String
   criadoPor        Usuario         @relation("ComprasCriadas", fields: [criadoPorId], references: [id])
   criadoEm         DateTime        @default(now())
   atualizadoEm     DateTime        @updatedAt
+
+  orcamentoOrigem  Orcamento?
+  itens            CompraItem[]
+}
+
+model CompraItem {
+  id            String   @id @default(cuid())
+  compraId      String
+  compra        Compra   @relation(fields: [compraId], references: [id], onDelete: Cascade)
+  produto       String
+  fabricante    String?
+  quantidade    Int
+  valorUnitario Decimal  @db.Decimal(10, 2)
+  valorTotal    Decimal  @db.Decimal(10, 2)
+  criadoEm      DateTime @default(now())
+  atualizadoEm  DateTime @updatedAt
 }
 
 model Orcamento {
   id                String          @id @default(cuid())
-  clienteId         String
-  cliente           Cliente         @relation(fields: [clienteId], references: [id])
+  nome              String
+  tipo              TipoOrcamento   @default(COMPRA)
+  clienteId         String?
+  cliente           Cliente?        @relation(fields: [clienteId], references: [id])
+  compraGeradaId    String?         @unique
+  compraGerada      Compra?         @relation(fields: [compraGeradaId], references: [id])
+  manutencaoGeradaId String?        @unique
+  manutencaoGerada   Manutencao?    @relation(fields: [manutencaoGeradaId], references: [id])
   dataOrcamento     DateTime        @default(now())
   valor             Decimal         @db.Decimal(10, 2)
+  frete             Decimal         @default(0) @db.Decimal(10, 2)
   formaPagamento    FormaPagamento
   temGarantia       Boolean         @default(false)
   prazoGarantiaDias Int?
@@ -125,4 +212,65 @@ model Orcamento {
   observacoes       String?
   criadoEm          DateTime        @default(now())
   atualizadoEm      DateTime        @updatedAt
+
+  itens             OrcamentoItem[]
+}
+
+model OrcamentoItem {
+  id            String    @id @default(cuid())
+  orcamentoId   String
+  orcamento     Orcamento @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+  produto       String
+  fabricante    String?
+  quantidade    Int
+  valorUnitario Decimal   @db.Decimal(10, 2)
+  valorTotal    Decimal   @db.Decimal(10, 2)
+  criadoEm      DateTime  @default(now())
+  atualizadoEm  DateTime  @updatedAt
+}
+
+model Manutencao {
+  id                String               @id @default(cuid())
+  titulo            String
+  equipamento       String
+  local             String?
+  responsavel       String?
+  status            StatusManutencao     @default(ABERTA)
+  prioridade        PrioridadeManutencao @default(MEDIA)
+  dataAbertura      DateTime             @default(now())
+  previsaoConclusao DateTime?
+  dataConclusao     DateTime?
+  descricao         String?
+  observacoes       String?
+  criadoPorId       String
+  criadoPor         Usuario              @relation("ManutencoesCriadas", fields: [criadoPorId], references: [id])
+  criadoEm          DateTime             @default(now())
+  atualizadoEm      DateTime             @updatedAt
+
+  orcamentoOrigem   Orcamento?
+  anexos            ManutencaoAnexo[]
+}
+
+model ManutencaoAnexo {
+  id           String     @id @default(cuid())
+  manutencaoId String
+  manutencao   Manutencao @relation(fields: [manutencaoId], references: [id], onDelete: Cascade)
+  nome         String
+  nomeArquivo  String
+  mimeType     String
+  tamanho      Int
+  caminho      String
+  criadoEm     DateTime   @default(now())
+}
+
+model Pedido {
+  id          String       @id @default(cuid())
+  nome        String
+  produto     String
+  dataPedido  DateTime
+  motivo      String
+  status      StatusPedido @default(SOLICITADO)
+  observacoes String?
+  criadoEm    DateTime     @default(now())
+  atualizadoEm DateTime    @updatedAt
 }

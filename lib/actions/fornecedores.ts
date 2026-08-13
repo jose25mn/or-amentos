@@ -7,7 +7,7 @@ import { fornecedorSchema } from "@/lib/validations/fornecedor";
 
 export async function createFornecedorAction(payload: unknown) {
   const parsed = fornecedorSchema.parse(payload);
-  await prisma.fornecedor.create({
+  const fornecedor = await prisma.fornecedor.create({
     data: {
       ...parsed,
       cnpj: parsed.cnpj || null,
@@ -19,6 +19,7 @@ export async function createFornecedorAction(payload: unknown) {
   });
   revalidatePath("/fornecedores");
   revalidatePath("/compras/nova");
+  return fornecedor.id;
 }
 
 export async function updateFornecedorAction(id: string, payload: unknown) {

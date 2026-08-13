@@ -8,13 +8,16 @@ import { Header } from "@/components/layout/Header";
 import { MobileNav } from "@/components/layout/MobileNav";
 import { RouteFeedback } from "@/components/layout/RouteFeedback";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { BoletoUrgenteOverlay } from "@/components/compras/BoletoUrgenteOverlay";
 
 const titles: Record<string, string> = {
   "/": "Dashboard",
   "/compras": "Compras",
+  "/pedidos": "Pedidos",
   "/orcamentos": "Orçamentos",
   "/fornecedores": "Fornecedores",
   "/clientes": "Clientes",
+  "/manutencoes": "Manutenções",
   "/relatorios": "Relatórios",
   "/configuracoes": "Configurações",
 };
@@ -31,18 +34,19 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     return match ? titles[match] : "Painel";
   }, [pathname]);
 
-  const breadcrumb = ["Início", title];
+  const breadcrumb = ["Inicio", title];
   const role = data?.user?.role ?? "VIEWER";
-  const name = data?.user?.name ?? "Usuário";
+  const name = data?.user?.name ?? "Usuario";
 
   return (
     <div className="flex min-h-screen">
       <RouteFeedback />
+      <BoletoUrgenteOverlay />
       <Sidebar pathname={pathname} role={role} />
       <MobileNav open={mobileOpen} onClose={() => setMobileOpen(false)} role={role} />
       <div className="min-w-0 flex-1">
         <Header title={title} breadcrumb={breadcrumb} userName={name} onOpenNav={() => setMobileOpen(true)} />
-        <main className="p-4 md:p-6">{children}</main>
+        <main className="p-4 pb-8 md:p-6">{children}</main>
       </div>
     </div>
   );

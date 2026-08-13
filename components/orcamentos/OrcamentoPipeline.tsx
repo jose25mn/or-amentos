@@ -22,7 +22,7 @@ export function OrcamentoPipeline({ orcamentos }: { orcamentos: OrcamentoRow[] }
               {items.length ? (
                 items.map((item) => (
                   <Link key={item.id} href={`/orcamentos/${item.id}`} className="block rounded-xl border p-3 hover:border-[var(--primary)]">
-                    <p className="font-medium">{item.clienteNome}</p>
+                    <p className="font-medium">{item.nome}</p>
                     <p className="text-sm text-[var(--muted-foreground)]">{formatCurrency(item.valor)}</p>
                   </Link>
                 ))

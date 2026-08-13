@@ -4,7 +4,7 @@ import { Providers } from "./providers";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "OrçamentP",
+  title: "orçamento",
   description: "Sistema interno de gestão de compras e orçamentos",
 };
 

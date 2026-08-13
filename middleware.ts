@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 
-const PUBLIC_ROUTES = ["/login"];
+const PUBLIC_ROUTES = ["/login", "/solicitar-pedido"];
 
 export default async function middleware(request: Request & { nextUrl: URL }) {
   const nextUrl = request.nextUrl;

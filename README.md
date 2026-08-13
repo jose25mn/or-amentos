@@ -1,4 +1,4 @@
-# OrcamentP
+# orçamento
 
 Sistema interno em `Next.js 15` com `Prisma`, `PostgreSQL`, `NextAuth` e rotas de API no proprio app.
 

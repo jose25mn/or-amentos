@@ -59,17 +59,18 @@ export function DataTable<T>({
   const pagedRows = sortedRows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   return (
-    <Card>
+    <Card className="overflow-hidden">
       <CardContent className="p-0">
         <div className="hidden md:block">
           <table className="w-full text-sm">
-            <thead className="bg-slate-100 dark:bg-slate-900">
+            <thead className="bg-white/28 backdrop-blur-sm dark:bg-white/4">
               <tr>
                 {columns.map((column) => (
-                  <th key={column.key} className="px-4 py-3 text-left font-medium">
+                  <th key={column.key} className="px-5 py-4 text-left text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--muted-foreground)]">
                     {column.sortable ? (
                       <button
                         type="button"
+                        className="transition hover:text-[var(--foreground)]"
                         onClick={() => {
                           if (sortKey === column.key) {
                             setDirection((value) => (value === "asc" ? "desc" : "asc"));
@@ -91,9 +92,9 @@ export function DataTable<T>({
             <tbody>
               {pagedRows.length ? (
                 pagedRows.map((row, index) => (
-                  <tr key={index} className={cn(index % 2 === 0 ? "bg-transparent" : "bg-slate-50 dark:bg-slate-950/40")}>
+                  <tr key={index} className={cn("border-t border-[var(--border)]/55", index % 2 === 0 ? "bg-transparent" : "bg-white/14 dark:bg-white/3")}>
                     {columns.map((column) => (
-                      <td key={column.key} className="px-4 py-3 align-top">
+                      <td key={column.key} className="px-5 py-4 align-top">
                         {column.render(row)}
                       </td>
                     ))}
@@ -101,13 +102,21 @@ export function DataTable<T>({
                 ))
               ) : (
                 <tr>
-                  <td className="px-4 py-6 text-center text-[var(--muted-foreground)]" colSpan={columns.length}>
+                  <td className="px-5 py-8 text-center text-[var(--muted-foreground)]" colSpan={columns.length}>
                     {emptyMessage}
                   </td>
                 </tr>
               )}
             </tbody>
-            {footer ? <tfoot><tr><td className="px-4 py-3" colSpan={columns.length}>{footer}</td></tr></tfoot> : null}
+            {footer ? (
+              <tfoot>
+                <tr>
+                  <td className="border-t border-[var(--border)]/55 px-5 py-4" colSpan={columns.length}>
+                    {footer}
+                  </td>
+                </tr>
+              </tfoot>
+            ) : null}
           </table>
         </div>
 
@@ -115,11 +124,11 @@ export function DataTable<T>({
           {pagedRows.length ? pagedRows.map((row, index) => <div key={index}>{mobileCard(row)}</div>) : <p>{emptyMessage}</p>}
         </div>
 
-        <div className="flex items-center justify-between border-t px-4 py-3 text-sm">
-          <span>
-            Página {currentPage} de {totalPages}
+        <div className="flex items-center justify-between border-t border-[var(--border)]/55 px-3 py-3 text-sm text-[var(--muted-foreground)] md:px-5 md:py-4">
+          <span className="text-xs md:text-sm">
+            Pág {currentPage} / {totalPages}
           </span>
-          <div className="flex gap-2">
+          <div className="flex gap-1.5 md:gap-2">
             <Button variant="outline" size="icon" onClick={() => setPage((value) => Math.max(1, value - 1))} disabled={currentPage === 1}>
               <ChevronLeft className="h-4 w-4" />
             </Button>

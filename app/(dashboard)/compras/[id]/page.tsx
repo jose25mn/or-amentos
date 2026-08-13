@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 export default async function CompraDetalhePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const [compra, fornecedores] = await Promise.all([
-    prisma.compra.findUnique({ where: { id } }),
+    prisma.compra.findUnique({ where: { id }, include: { itens: true } }),
     prisma.fornecedor.findMany({ where: { ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
   ]);
 
@@ -17,13 +17,31 @@ export default async function CompraDetalhePage({ params }: { params: Promise<{ 
       fornecedores={fornecedores}
       compra={{
         id: compra.id,
+        nome: compra.nome,
         fornecedorId: compra.fornecedorId,
         dataCompra: compra.dataCompra.toISOString(),
         prazoEntrega: compra.prazoEntrega?.toISOString() ?? "",
         status: compra.status,
         formaPagamento: compra.formaPagamento,
         vencimentoBoleto: compra.vencimentoBoleto?.toISOString() ?? "",
+        recorrente: compra.recorrente,
+        frequenciaRecorrencia: compra.frequenciaRecorrencia,
+        avisoDiasAntes: compra.avisoDiasAntes,
+        notificarEmail: compra.notificarEmail,
+        notificarWhatsapp: compra.notificarWhatsapp,
+        whatsappDestino: compra.whatsappDestino ?? "",
         valor: compra.valor.toString(),
+        frete: compra.frete.toString(),
+        recebidoPor: compra.recebidoPor ?? "",
+        recebidoEm: compra.recebidoEm?.toISOString() ?? "",
+        recebimentoOk: compra.recebimentoOk ?? undefined,
+        itens: compra.itens.map((item) => ({
+          id: item.id,
+          produto: item.produto,
+          fabricante: item.fabricante ?? "",
+          quantidade: item.quantidade,
+          valorUnitario: item.valorUnitario.toString(),
+        })),
         observacoes: compra.observacoes ?? "",
       }}
     />

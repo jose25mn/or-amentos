@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { deleteCompraAction, updateCompraAction } from "@/lib/actions/compras";
+import { deleteCompraAction, updateCompraAction, updateCompraStatusAction } from "@/lib/actions/compras";
 import { auth } from "@/lib/auth";
 import { getCompras } from "@/lib/data";
 
@@ -15,6 +15,12 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   await updateCompraAction(id, await request.json());
+  return NextResponse.json({ success: true });
+}
+
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  await updateCompraStatusAction(id, await request.json());
   return NextResponse.json({ success: true });
 }
 

@@ -13,7 +13,7 @@ export default async function ClienteDetalhePage({ params }: { params: Promise<{
     where: { id },
     include: {
       orcamentos: {
-        include: { cliente: true, aprovadoPor: true },
+        include: { cliente: true, aprovadoPor: true, itens: true },
         orderBy: { dataOrcamento: "desc" },
       },
     },
@@ -47,10 +47,23 @@ export default async function ClienteDetalhePage({ params }: { params: Promise<{
       <ClienteHistorico
         orcamentos={cliente.orcamentos.map((orcamento) => ({
           id: orcamento.id,
+          nome: orcamento.nome,
+          tipo: orcamento.tipo,
+          compraGeradaId: orcamento.compraGeradaId,
+          manutencaoGeradaId: orcamento.manutencaoGeradaId,
           clienteId: orcamento.clienteId,
           clienteNome: cliente.nome,
           dataOrcamento: orcamento.dataOrcamento.toISOString(),
           valor: decimalToNumber(orcamento.valor),
+          frete: decimalToNumber(orcamento.frete),
+          itens: orcamento.itens.map((item) => ({
+            id: item.id,
+            produto: item.produto,
+            fabricante: item.fabricante,
+            quantidade: item.quantidade,
+            valorUnitario: decimalToNumber(item.valorUnitario),
+            valorTotal: decimalToNumber(item.valorTotal),
+          })),
           formaPagamento: orcamento.formaPagamento,
           temGarantia: orcamento.temGarantia,
           prazoGarantiaDias: orcamento.prazoGarantiaDias,

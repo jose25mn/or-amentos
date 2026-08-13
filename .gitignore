@@ -7,3 +7,9 @@ coverage
 dist
 *.log
 tsconfig.tsbuildinfo
+
+# Scripts operacionais do VPS - contem credenciais de acesso, nao versionar
+deploy_status.py
+estufa_check.py
+vps_*.py
+estufa_fix/

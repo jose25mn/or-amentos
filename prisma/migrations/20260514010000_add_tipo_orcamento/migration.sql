@@ -1,0 +1,3 @@
+CREATE TYPE "TipoOrcamento" AS ENUM ('COMPRA', 'MANUTENCAO');
+
+ALTER TABLE "Orcamento" ADD COLUMN "tipo" "TipoOrcamento" NOT NULL DEFAULT 'COMPRA';

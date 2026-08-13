@@ -1,9 +1,10 @@
-import { FormaPagamento, Role, StatusCompra, StatusOrcamento } from "@prisma/client";
+import { FormaPagamento, PrioridadeManutencao, Role, StatusCompra, StatusManutencao, StatusOrcamento, StatusPedido } from "@prisma/client";
 import { addDays, endOfMonth, isAfter, isBefore, startOfMonth, subMonths } from "date-fns";
 
 import { prisma } from "@/lib/prisma";
+import { proximoVencimentoRecorrente } from "@/lib/recorrencia";
 import { decimalToNumber } from "@/lib/utils";
-import type { CompraRow, OrcamentoRow } from "@/types";
+import type { CompraRow, ManutencaoRow, OrcamentoRow, PedidoRow } from "@/types";
 
 export const formaPagamentoLabels: Record<FormaPagamento, string> = {
   BOLETO: "Boleto",
@@ -25,6 +26,7 @@ export const roleLabels: Record<Role, string> = {
 
 export const compraStatusLabels: Record<StatusCompra, string> = {
   PENDENTE: "Pendente",
+  PAGO: "Pago",
   CHEGOU: "Chegou",
   CANCELADO: "Cancelado",
 };
@@ -39,10 +41,34 @@ export const orcamentoStatusLabels: Record<StatusOrcamento, string> = {
   CANCELADO: "Cancelado",
 };
 
+export const manutencaoStatusLabels: Record<StatusManutencao, string> = {
+  ABERTA: "Aberta",
+  EM_ANDAMENTO: "Em andamento",
+  AGUARDANDO_PECA: "Aguardando peca",
+  CONCLUIDA: "Concluida",
+  CANCELADA: "Cancelada",
+};
+
+export const prioridadeManutencaoLabels: Record<PrioridadeManutencao, string> = {
+  BAIXA: "Baixa",
+  MEDIA: "Media",
+  ALTA: "Alta",
+  CRITICA: "Critica",
+};
+
+export const pedidoStatusLabels: Record<StatusPedido, string> = {
+  SOLICITADO: "Solicitado",
+  EM_ANALISE: "Em analise",
+  APROVADO: "Aprovado",
+  RECUSADO: "Recusado",
+  ATENDIDO: "Atendido",
+};
+
 export async function getCompras() {
   const compras = await prisma.compra.findMany({
     include: {
       fornecedor: true,
+      itens: true,
     },
     orderBy: {
       dataCompra: "desc",
@@ -51,6 +77,7 @@ export async function getCompras() {
 
   return compras.map<CompraRow>((compra) => ({
     id: compra.id,
+    nome: compra.nome,
     fornecedorId: compra.fornecedorId,
     fornecedorNome: compra.fornecedor.nome,
     dataCompra: compra.dataCompra.toISOString(),
@@ -58,7 +85,31 @@ export async function getCompras() {
     status: compra.status,
     formaPagamento: compra.formaPagamento,
     vencimentoBoleto: compra.vencimentoBoleto?.toISOString() ?? null,
+    recorrente: compra.recorrente,
+    frequenciaRecorrencia: compra.frequenciaRecorrencia,
+    avisoDiasAntes: compra.avisoDiasAntes,
+    notificarEmail: compra.notificarEmail,
+    notificarWhatsapp: compra.notificarWhatsapp,
+    whatsappDestino: compra.whatsappDestino,
+    proximoVencimentoBoleto: compra.vencimentoBoleto
+      ? (compra.recorrente
+          ? proximoVencimentoRecorrente(compra.vencimentoBoleto, compra.frequenciaRecorrencia)
+          : compra.vencimentoBoleto
+        ).toISOString()
+      : null,
     valor: decimalToNumber(compra.valor),
+    frete: decimalToNumber(compra.frete),
+    recebidoPor: compra.recebidoPor,
+    recebidoEm: compra.recebidoEm?.toISOString() ?? null,
+    recebimentoOk: compra.recebimentoOk,
+    itens: compra.itens.map((item) => ({
+      id: item.id,
+      produto: item.produto,
+      fabricante: item.fabricante,
+      quantidade: item.quantidade,
+      valorUnitario: decimalToNumber(item.valorUnitario),
+      valorTotal: decimalToNumber(item.valorTotal),
+    })),
     observacoes: compra.observacoes,
   }));
 }
@@ -68,6 +119,7 @@ export async function getOrcamentos() {
     include: {
       cliente: true,
       aprovadoPor: true,
+      itens: true,
     },
     orderBy: {
       dataOrcamento: "desc",
@@ -76,10 +128,23 @@ export async function getOrcamentos() {
 
   return orcamentos.map<OrcamentoRow>((orcamento) => ({
     id: orcamento.id,
+    nome: orcamento.nome,
+    tipo: orcamento.tipo,
+    compraGeradaId: orcamento.compraGeradaId,
+    manutencaoGeradaId: orcamento.manutencaoGeradaId,
     clienteId: orcamento.clienteId,
-    clienteNome: orcamento.cliente.nome,
+    clienteNome: orcamento.cliente?.nome ?? null,
     dataOrcamento: orcamento.dataOrcamento.toISOString(),
     valor: decimalToNumber(orcamento.valor),
+    frete: decimalToNumber(orcamento.frete),
+    itens: orcamento.itens.map((item) => ({
+      id: item.id,
+      produto: item.produto,
+      fabricante: item.fabricante,
+      quantidade: item.quantidade,
+      valorUnitario: decimalToNumber(item.valorUnitario),
+      valorTotal: decimalToNumber(item.valorTotal),
+    })),
     formaPagamento: orcamento.formaPagamento,
     temGarantia: orcamento.temGarantia,
     prazoGarantiaDias: orcamento.prazoGarantiaDias,
@@ -91,6 +156,51 @@ export async function getOrcamentos() {
     aprovadoPorNome: orcamento.aprovadoPor?.nome ?? null,
     dataAprovacao: orcamento.dataAprovacao?.toISOString() ?? null,
     observacoes: orcamento.observacoes,
+  }));
+}
+
+export async function getManutencoes() {
+  const manutencoes = await prisma.manutencao.findMany({
+    include: {
+      criadoPor: true,
+    },
+    orderBy: {
+      dataAbertura: "desc",
+    },
+  });
+
+  return manutencoes.map<ManutencaoRow>((manutencao) => ({
+    id: manutencao.id,
+    titulo: manutencao.titulo,
+    equipamento: manutencao.equipamento,
+    local: manutencao.local,
+    responsavel: manutencao.responsavel,
+    status: manutencao.status,
+    prioridade: manutencao.prioridade,
+    dataAbertura: manutencao.dataAbertura.toISOString(),
+    previsaoConclusao: manutencao.previsaoConclusao?.toISOString() ?? null,
+    dataConclusao: manutencao.dataConclusao?.toISOString() ?? null,
+    descricao: manutencao.descricao,
+    observacoes: manutencao.observacoes,
+    criadoPorId: manutencao.criadoPorId,
+    criadoPorNome: manutencao.criadoPor?.nome ?? null,
+  }));
+}
+
+export async function getPedidos() {
+  const pedidos = await prisma.pedido.findMany({
+    orderBy: { criadoEm: "desc" },
+  });
+
+  return pedidos.map<PedidoRow>((pedido) => ({
+    id: pedido.id,
+    nome: pedido.nome,
+    produto: pedido.produto,
+    dataPedido: pedido.dataPedido.toISOString(),
+    motivo: pedido.motivo,
+    status: pedido.status,
+    observacoes: pedido.observacoes,
+    criadoEm: pedido.criadoEm.toISOString(),
   }));
 }
 
@@ -121,9 +231,9 @@ export async function getDashboardData() {
   const boletosSeteDias = compras.filter(
     (item) =>
       item.formaPagamento === FormaPagamento.BOLETO &&
-      item.vencimentoBoleto &&
-      isAfter(new Date(item.vencimentoBoleto), now) &&
-      isBefore(new Date(item.vencimentoBoleto), addDays(now, 7)),
+      item.proximoVencimentoBoleto &&
+      isAfter(new Date(item.proximoVencimentoBoleto), now) &&
+      isBefore(new Date(item.proximoVencimentoBoleto), addDays(now, 7)),
   );
 
   const comprasMensais = Array.from({ length: 6 }).map((_, index) => {
@@ -164,9 +274,9 @@ export async function getDashboardData() {
     },
     alertas: {
       boletos: compras.filter((item) => {
-        if (!item.vencimentoBoleto || item.status === StatusCompra.CANCELADO) return false;
-        const due = new Date(item.vencimentoBoleto);
-        return due <= addDays(now, 3);
+        if (!item.proximoVencimentoBoleto || item.status !== StatusCompra.PENDENTE) return false;
+        const due = new Date(item.proximoVencimentoBoleto);
+        return due <= addDays(now, item.avisoDiasAntes);
       }),
       entregas: comprasPendentes,
       garantias: garantiasExpirando,

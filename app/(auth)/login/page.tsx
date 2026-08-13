@@ -62,7 +62,7 @@ export default function LoginPage() {
             <Zap className="h-6 w-6 text-indigo-300" />
           </div>
           <div>
-            <p className="text-lg font-semibold text-white">OrcamentP</p>
+              <p className="text-lg font-semibold text-white">orçamento</p>
             <p className="text-sm text-indigo-300/60">Operacoes internas</p>
           </div>
         </div>

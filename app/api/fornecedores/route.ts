@@ -10,6 +10,6 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  await createFornecedorAction(await request.json());
-  return NextResponse.json({ success: true });
+  const id = await createFornecedorAction(await request.json());
+  return NextResponse.json({ success: true, id });
 }

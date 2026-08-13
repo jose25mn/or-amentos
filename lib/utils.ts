@@ -20,9 +20,30 @@ export function formatDate(value?: Date | string | null) {
   return format(new Date(value), "dd/MM/yyyy", { locale: ptBR });
 }
 
-export function parseCurrencyInput(value: string) {
-  const digits = value.replace(/\D/g, "");
-  return (Number(digits) / 100).toFixed(2);
+export function formatDateTime(value?: Date | string | null) {
+  if (!value) return "-";
+  return format(new Date(value), "dd/MM/yyyy HH:mm", { locale: ptBR });
+}
+
+export function parseCurrencyInput(value: string): string {
+  if (!value) return "";
+  // Support comma as decimal separator (Brazilian Portuguese)
+  const withDot = value.replace(",", ".");
+  // Remove everything except digits and dots
+  const cleaned = withDot.replace(/[^\d.]/g, "");
+  // Keep only the first dot as decimal separator
+  const firstDot = cleaned.indexOf(".");
+  if (firstDot === -1) return cleaned;
+  const intPart = cleaned.slice(0, firstDot);
+  // Limit to 2 decimal places
+  const decPart = cleaned.slice(firstDot + 1).replace(/\./g, "").slice(0, 2);
+  return intPart + "." + decPart;
+}
+
+export function formatCurrencyInput(value: string): string {
+  if (!value) return "0.00";
+  const num = parseFloat(value.replace(",", "."));
+  return isNaN(num) ? "0.00" : num.toFixed(2);
 }
 
 export function downloadCSV(filename: string, rows: Record<string, unknown>[]) {
@@ -63,4 +84,8 @@ export function getInitials(name: string) {
 export function formatDatetimeLocal(date?: Date | string | null) {
   if (!date) return "";
   return format(new Date(date), "yyyy-MM-dd");
+}
+export function formatDatetimeLocalMinute(date?: Date | string | null) {
+  if (!date) return "";
+  return format(new Date(date), "yyyy-MM-dd'T'HH:mm");
 }
