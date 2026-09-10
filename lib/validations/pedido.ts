@@ -129,15 +129,19 @@ export const pedidoCotacaoSchema = z.object({
 
 export type PedidoCotacaoInput = z.input<typeof pedidoCotacaoSchema>;
 
+const validadeLink = dataOpcional.refine(
+  (value) => !value || new Date(`${value}T23:59:59`) >= new Date(),
+  "A validade nao pode ser uma data que ja passou",
+);
+
 export const linkSolicitacaoSchema = z.object({
   nome: z.string().trim().min(2, "Informe um nome para o link").max(120),
   setor: textoOpcional(80),
-  expiraEm: dataOpcional.refine(
-    (value) => !value || new Date(`${value}T23:59:59`) >= new Date(),
-    "A validade nao pode ser uma data que ja passou",
-  ),
+  expiraEm: validadeLink,
 });
 
+// Vazio ou null remove a validade (o link deixa de expirar).
 export const linkSolicitacaoUpdateSchema = z.object({
-  ativo: z.boolean(),
+  ativo: z.boolean().optional(),
+  expiraEm: validadeLink.nullable(),
 });

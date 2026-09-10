@@ -424,7 +424,14 @@ export async function criarLinkSolicitacaoAction(payload: unknown) {
 export async function atualizarLinkSolicitacaoAction(id: string, payload: unknown) {
   await requireRole(ROLES_GESTAO_PEDIDO);
   const parsed = linkSolicitacaoUpdateSchema.parse(payload);
-  await prisma.linkSolicitacao.update({ where: { id }, data: { ativo: parsed.ativo } });
+  const alterarValidade = typeof payload === "object" && payload !== null && "expiraEm" in payload;
+  await prisma.linkSolicitacao.update({
+    where: { id },
+    data: {
+      ...(parsed.ativo !== undefined ? { ativo: parsed.ativo } : {}),
+      ...(alterarValidade ? { expiraEm: parsed.expiraEm ? new Date(`${parsed.expiraEm}T23:59:59`) : null } : {}),
+    },
+  });
   revalidatePath("/pedidos/links");
 }
 

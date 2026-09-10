@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Plus, Trash2 } from "lucide-react";
+import { CalendarClock, Copy, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -9,11 +9,12 @@ import { chamarApiPedido } from "@/components/pedidos/api";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { copiarTexto } from "@/lib/clipboard";
 import { Switch } from "@/components/ui/switch";
-import { formatDate } from "@/lib/utils";
+import { formatDate, formatDatetimeLocal } from "@/lib/utils";
 import type { LinkSolicitacaoRow } from "@/types";
 
 export function PedidoLinksManager({ links }: { links: LinkSolicitacaoRow[] }) {
@@ -22,6 +23,7 @@ export function PedidoLinksManager({ links }: { links: LinkSolicitacaoRow[] }) {
   const [criando, setCriando] = useState(false);
   const [excluindo, setExcluindo] = useState<LinkSolicitacaoRow | null>(null);
   const [criado, setCriado] = useState<string | null>(null);
+  const [validade, setValidade] = useState<{ link: LinkSolicitacaoRow; data: string; salvando: boolean } | null>(null);
 
   function url(token: string) {
     return `${window.location.origin}/solicitar-pedido/${token}`;
@@ -49,6 +51,19 @@ export function PedidoLinksManager({ links }: { links: LinkSolicitacaoRow[] }) {
   async function alternar(link: LinkSolicitacaoRow) {
     const result = await chamarApiPedido(`/api/pedidos/links/${link.id}`, "PATCH", { ativo: !link.ativo });
     if (result) router.refresh();
+  }
+
+  async function salvarValidade(expiraEm: string | null) {
+    if (!validade) return;
+    setValidade((state) => (state ? { ...state, salvando: true } : state));
+    const result = await chamarApiPedido(`/api/pedidos/links/${validade.link.id}`, "PATCH", { expiraEm });
+    if (!result) {
+      setValidade((state) => (state ? { ...state, salvando: false } : state));
+      return;
+    }
+    toast.success(expiraEm ? "Validade atualizada." : "Validade removida: o link não expira mais.");
+    setValidade(null);
+    router.refresh();
   }
 
   async function excluir() {
@@ -122,15 +137,38 @@ export function PedidoLinksManager({ links }: { links: LinkSolicitacaoRow[] }) {
                     <p className="text-xs text-[var(--muted-foreground)]">
                       {link.totalPedidos} pedido(s) · criado em {formatDate(link.criadoEm)}
                       {link.criadoPorNome ? ` por ${link.criadoPorNome}` : ""}
-                      {link.expiraEm ? ` · ${expirado(link) ? "expirou" : "válido até"} ${formatDate(link.expiraEm)}` : ""}
+                      {link.expiraEm && !expirado(link) ? ` · válido até ${formatDate(link.expiraEm)}` : ""}
+                      {!link.expiraEm ? " · sem validade" : ""}
                     </p>
+                    {expirado(link) ? (
+                      <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
+                        Expirou em {formatDate(link.expiraEm)}: não aceita pedidos. Altere a validade para voltar a usar.
+                      </p>
+                    ) : null}
                   </div>
                   <div className="flex items-center gap-2">
                     <div className="flex items-center gap-2 text-xs text-[var(--muted-foreground)]">
                       <Switch checked={link.ativo} onCheckedChange={() => void alternar(link)} />
                       {link.ativo ? "Ativo" : "Desativado"}
                     </div>
-                    <Button type="button" variant="outline" size="sm" disabled={!link.ativo || expirado(link)} onClick={() => void copiar(link.token)}>
+                    <Button
+                      type="button"
+                      variant={expirado(link) ? "default" : "ghost"}
+                      size="sm"
+                      title="Alterar validade"
+                      onClick={() => setValidade({ link, data: link.expiraEm && !expirado(link) ? formatDatetimeLocal(link.expiraEm) : "", salvando: false })}
+                    >
+                      <CalendarClock className="mr-1 h-3.5 w-3.5" />
+                      Validade
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={!link.ativo || expirado(link)}
+                      title={expirado(link) ? "Link expirado: altere a validade" : !link.ativo ? "Link desativado" : "Copiar link"}
+                      onClick={() => void copiar(link.token)}
+                    >
                       <Copy className="mr-1 h-3.5 w-3.5" />
                       Copiar
                     </Button>
@@ -146,6 +184,34 @@ export function PedidoLinksManager({ links }: { links: LinkSolicitacaoRow[] }) {
           )}
         </CardContent>
       </Card>
+
+      <Dialog
+        open={!!validade}
+        onClose={() => setValidade(null)}
+        title={`Validade de "${validade?.link.nome ?? ""}"`}
+        description="Depois da data escolhida o link para de aceitar pedidos. Sem validade, ele funciona até ser desativado."
+      >
+        {validade ? (
+          <div className="space-y-4">
+            <div>
+              <Label>Válido até</Label>
+              <Input type="date" min={hoje()} value={validade.data} onChange={(event) => setValidade((state) => (state ? { ...state, data: event.target.value } : state))} />
+              {validade.data && validade.data < hoje() ? <p className="mt-1 text-xs text-red-500">Escolha uma data a partir de hoje.</p> : null}
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setValidade(null)}>
+                Cancelar
+              </Button>
+              <Button type="button" variant="secondary" disabled={validade.salvando} onClick={() => void salvarValidade(null)}>
+                Remover validade
+              </Button>
+              <Button type="button" disabled={validade.salvando || !validade.data || validade.data < hoje()} onClick={() => void salvarValidade(validade.data)}>
+                Salvar data
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </Dialog>
 
       <ConfirmDialog
         open={!!excluindo}
