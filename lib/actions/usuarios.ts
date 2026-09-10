@@ -5,7 +5,7 @@ import { Role } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { auth } from "@/lib/auth";
+import { requireRole } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 
 const createUserSchema = z.object({
@@ -21,7 +21,7 @@ const updateUserSchema = z.object({
 });
 
 export async function createUsuarioAction(payload: unknown) {
-  await auth();
+  await requireRole([Role.ADMIN]);
   const parsed = createUserSchema.parse(payload);
   await prisma.usuario.create({
     data: {
@@ -35,9 +35,9 @@ export async function createUsuarioAction(payload: unknown) {
 }
 
 export async function updateUsuarioAction(userId: string, payload: unknown) {
-  const session = await auth();
+  const user = await requireRole([Role.ADMIN]);
   const parsed = updateUserSchema.parse(payload);
-  if (session?.user.id === userId && !parsed.ativo) {
+  if (user.id === userId && !parsed.ativo) {
     throw new Error("Você não pode desativar o próprio usuário.");
   }
 

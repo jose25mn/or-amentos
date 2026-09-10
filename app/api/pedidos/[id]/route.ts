@@ -1,26 +1,28 @@
-import { NextResponse } from "next/server";
-
-import { deletePedidoAction, updatePedidoAction } from "@/lib/actions/pedidos";
-import { auth } from "@/lib/auth";
-import { getPedidos } from "@/lib/data";
+import { readJson, RegraNegocioError, withApi } from "@/lib/api";
+import { atualizarDadosPedidoAction, excluirPedidoAction } from "@/lib/actions/pedidos";
+import { requireRole } from "@/lib/auth-guard";
+import { getPedidoDetalhe } from "@/lib/data";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  await auth();
-  const { id } = await params;
-  const pedido = (await getPedidos()).find((item) => item.id === id);
-  return NextResponse.json(pedido ?? null, { status: pedido ? 200 : 404 });
+  return withApi(async () => {
+    await requireRole();
+    const { id } = await params;
+    const pedido = await getPedidoDetalhe(id);
+    if (!pedido) throw new RegraNegocioError("Pedido nao encontrado", 404);
+    return pedido;
+  });
 }
 
-export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  await auth();
-  const { id } = await params;
-  await updatePedidoAction(id, await request.json());
-  return NextResponse.json({ success: true });
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  return withApi(async () => {
+    const { id } = await params;
+    await atualizarDadosPedidoAction(id, await readJson(request));
+  });
 }
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  await auth();
-  const { id } = await params;
-  await deletePedidoAction(id);
-  return NextResponse.json({ success: true });
+  return withApi(async () => {
+    const { id } = await params;
+    await excluirPedidoAction(id);
+  });
 }

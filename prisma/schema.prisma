@@ -30,6 +30,7 @@ enum FormaPagamento {
   DINHEIRO
   CHEQUE
   PARCELADO
+  FATURADO
 }
 
 enum FrequenciaRecorrencia {
@@ -74,9 +75,12 @@ enum TipoOrcamento {
 enum StatusPedido {
   SOLICITADO
   EM_ANALISE
+  AJUSTE_SOLICITADO
+  EM_COTACAO
   APROVADO
   RECUSADO
   ATENDIDO
+  CANCELADO
 }
 
 model Usuario {
@@ -93,6 +97,10 @@ model Usuario {
   manutencoesCriadas  Manutencao[] @relation("ManutencoesCriadas")
   orcamentosCriados   Orcamento[] @relation("OrcamentosCriados")
   orcamentosAprovados Orcamento[] @relation("OrcamentosAprovados")
+  pedidosResponsavel  Pedido[]    @relation("PedidosResponsavel")
+  pedidosDecididos    Pedido[]    @relation("PedidosDecididos")
+  pedidoEventos       PedidoEvento[]
+  linksSolicitacao    LinkSolicitacao[]
 }
 
 model Fornecedor {
@@ -109,8 +117,10 @@ model Fornecedor {
   criadoEm       DateTime @default(now())
   atualizadoEm   DateTime @updatedAt
 
-  compras Compra[]
-  anexos  FornecedorAnexo[]
+  compras        Compra[]
+  anexos         FornecedorAnexo[]
+  pedidos        Pedido[]
+  cotacoesPedido PedidoCotacao[]
 }
 
 model FornecedorAnexo {
@@ -158,9 +168,12 @@ model Compra {
   ultimoVencimentoNotificado DateTime?
   valor            Decimal         @db.Decimal(10, 2)
   frete            Decimal         @default(0) @db.Decimal(10, 2)
+  desconto         Decimal         @default(0) @db.Decimal(10, 2)
   recebidoPor      String?
   recebidoEm       DateTime?
   recebimentoOk    Boolean?
+  notaFiscal       String?
+  numeroRnc        String?
   observacoes      String?
   criadoPorId      String
   criadoPor        Usuario         @relation("ComprasCriadas", fields: [criadoPorId], references: [id])
@@ -168,6 +181,7 @@ model Compra {
   atualizadoEm     DateTime        @updatedAt
 
   orcamentoOrigem  Orcamento?
+  pedidoOrigem     Pedido?
   itens            CompraItem[]
 }
 
@@ -264,13 +278,129 @@ model ManutencaoAnexo {
 }
 
 model Pedido {
-  id          String       @id @default(cuid())
+  id                     String           @id @default(cuid())
+  numero                 Int              @unique @default(autoincrement())
+  tokenAcompanhamento    String           @unique
+  linkId                 String?
+  link                   LinkSolicitacao? @relation(fields: [linkId], references: [id], onDelete: SetNull)
+  origemIpHash           String?
+
+  solicitanteNome        String
+  solicitanteEmail       String?
+  solicitanteTelefone    String?
+  setor                  String?
+  dataPedido             DateTime
+  prazoEntrega           DateTime?
+  motivo                 String
+  fornecedorSugerido     String?
+  observacoesSolicitante String?
+
+  status                 StatusPedido     @default(SOLICITADO)
+  responsavelId          String?
+  responsavel            Usuario?         @relation("PedidosResponsavel", fields: [responsavelId], references: [id], onDelete: SetNull)
+  fornecedorId           String?
+  fornecedor             Fornecedor?      @relation(fields: [fornecedorId], references: [id], onDelete: SetNull)
+  formaPagamento         FormaPagamento?
+  faturadoPara           String?
+  vencimentoBoleto       DateTime?
+  frete                  Decimal          @default(0) @db.Decimal(10, 2)
+  descontoPercentual     Decimal          @default(0) @db.Decimal(5, 2)
+  descontoValor          Decimal          @default(0) @db.Decimal(10, 2)
+  observacoesInternas    String?
+
+  decididoPorId          String?
+  decididoPor            Usuario?         @relation("PedidosDecididos", fields: [decididoPorId], references: [id], onDelete: SetNull)
+  decididoEm             DateTime?
+  motivoDecisao          String?
+  compraGeradaId         String?          @unique
+  compraGerada           Compra?          @relation(fields: [compraGeradaId], references: [id], onDelete: SetNull)
+
+  criadoEm               DateTime         @default(now())
+  atualizadoEm           DateTime         @updatedAt
+
+  itens                  PedidoItem[]
+  eventos                PedidoEvento[]
+  cotacoes               PedidoCotacao[]
+
+  @@index([status])
+  @@index([origemIpHash, criadoEm])
+}
+
+model PedidoItem {
+  id            String   @id @default(cuid())
+  pedidoId      String
+  pedido        Pedido   @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  ordem         Int
+  quantidade    Int
+  unidade       String
+  descricao     String
+  valorUnitario Decimal? @db.Decimal(10, 2)
+  criadoEm      DateTime @default(now())
+  atualizadoEm  DateTime @updatedAt
+
+  cotacaoItens  PedidoCotacaoItem[]
+
+  @@index([pedidoId])
+}
+
+model PedidoEvento {
+  id             String        @id @default(cuid())
+  pedidoId       String
+  pedido         Pedido        @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  statusDe       StatusPedido?
+  statusPara     StatusPedido?
+  descricao      String
+  comentario     String?
+  // Eventos publicos aparecem na pagina de acompanhamento do solicitante.
+  publico        Boolean       @default(false)
+  autorUsuarioId String?
+  autorUsuario   Usuario?      @relation(fields: [autorUsuarioId], references: [id], onDelete: SetNull)
+  criadoEm       DateTime      @default(now())
+
+  @@index([pedidoId, criadoEm])
+}
+
+model PedidoCotacao {
+  id               String          @id @default(cuid())
+  pedidoId         String
+  pedido           Pedido          @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  fornecedorId     String
+  fornecedor       Fornecedor      @relation(fields: [fornecedorId], references: [id])
+  formaPagamento   FormaPagamento?
+  prazoEntregaDias Int?
+  frete            Decimal         @default(0) @db.Decimal(10, 2)
+  descontoValor    Decimal         @default(0) @db.Decimal(10, 2)
+  observacoes      String?
+  selecionada      Boolean         @default(false)
+  criadoEm         DateTime        @default(now())
+  atualizadoEm     DateTime        @updatedAt
+
+  itens            PedidoCotacaoItem[]
+
+  @@index([pedidoId])
+}
+
+model PedidoCotacaoItem {
+  id            String        @id @default(cuid())
+  cotacaoId     String
+  cotacao       PedidoCotacao @relation(fields: [cotacaoId], references: [id], onDelete: Cascade)
+  pedidoItemId  String
+  pedidoItem    PedidoItem    @relation(fields: [pedidoItemId], references: [id], onDelete: Cascade)
+  valorUnitario Decimal       @db.Decimal(10, 2)
+
+  @@unique([cotacaoId, pedidoItemId])
+}
+
+model LinkSolicitacao {
+  id          String    @id @default(cuid())
+  token       String    @unique
   nome        String
-  produto     String
-  dataPedido  DateTime
-  motivo      String
-  status      StatusPedido @default(SOLICITADO)
-  observacoes String?
-  criadoEm    DateTime     @default(now())
-  atualizadoEm DateTime    @updatedAt
+  setor       String?
+  ativo       Boolean   @default(true)
+  expiraEm    DateTime?
+  criadoPorId String?
+  criadoPor   Usuario?  @relation(fields: [criadoPorId], references: [id], onDelete: SetNull)
+  criadoEm    DateTime  @default(now())
+
+  pedidos     Pedido[]
 }

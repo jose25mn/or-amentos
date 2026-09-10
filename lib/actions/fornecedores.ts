@@ -2,10 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 
+import { requireRole, ROLES_COMPRAS } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 import { fornecedorSchema } from "@/lib/validations/fornecedor";
 
 export async function createFornecedorAction(payload: unknown) {
+  await requireRole(ROLES_COMPRAS);
   const parsed = fornecedorSchema.parse(payload);
   const fornecedor = await prisma.fornecedor.create({
     data: {
@@ -23,6 +25,7 @@ export async function createFornecedorAction(payload: unknown) {
 }
 
 export async function updateFornecedorAction(id: string, payload: unknown) {
+  await requireRole(ROLES_COMPRAS);
   const parsed = fornecedorSchema.parse(payload);
   await prisma.fornecedor.update({
     where: { id },
@@ -40,6 +43,7 @@ export async function updateFornecedorAction(id: string, payload: unknown) {
 }
 
 export async function deleteFornecedorAction(id: string) {
+  await requireRole(ROLES_COMPRAS);
   await prisma.fornecedor.delete({ where: { id } });
   revalidatePath("/fornecedores");
 }

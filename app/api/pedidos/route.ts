@@ -1,15 +1,10 @@
-import { NextResponse } from "next/server";
-
-import { createPedidoPublicAction } from "@/lib/actions/pedidos";
-import { auth } from "@/lib/auth";
+import { withApi } from "@/lib/api";
+import { requireRole } from "@/lib/auth-guard";
 import { getPedidos } from "@/lib/data";
 
 export async function GET() {
-  await auth();
-  return NextResponse.json(await getPedidos());
-}
-
-export async function POST(request: Request) {
-  await createPedidoPublicAction(await request.json());
-  return NextResponse.json({ success: true });
+  return withApi(async () => {
+    await requireRole();
+    return getPedidos();
+  });
 }

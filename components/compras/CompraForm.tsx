@@ -3,6 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FormaPagamento, FrequenciaRecorrencia, StatusCompra } from "@prisma/client";
 import { Plus } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
@@ -24,9 +25,11 @@ import { compraSchema, type CompraInput } from "@/lib/validations/compra";
 export function CompraForm({
   fornecedores,
   compra,
+  pedidoOrigem,
 }: {
   fornecedores: { id: string; nome: string }[];
   compra?: Partial<CompraInput> & { id: string };
+  pedidoOrigem?: { id: string; codigo: string } | null;
 }) {
   const router = useRouter();
   const [openFornecedor, setOpenFornecedor] = useState(false);
@@ -49,10 +52,13 @@ export function CompraForm({
       whatsappDestino: compra?.whatsappDestino ?? "",
       valor: compra?.valor ?? "",
       frete: compra?.frete ?? "0.00",
+      desconto: compra?.desconto ?? "0.00",
       itens: compra?.itens?.length ? compra.itens : [{ produto: "", fabricante: "", quantidade: 1, valorUnitario: "0.00" }],
       recebidoPor: compra?.recebidoPor ?? "",
       recebidoEm: compra?.recebidoEm ? formatDatetimeLocalMinute(compra.recebidoEm) : "",
       recebimentoOk: compra?.recebimentoOk ?? undefined,
+      notaFiscal: compra?.notaFiscal ?? "",
+      numeroRnc: compra?.numeroRnc ?? "",
       observacoes: compra?.observacoes ?? "",
     },
   });
@@ -66,8 +72,9 @@ export function CompraForm({
   const notificarWhatsapp = form.watch("notificarWhatsapp");
   const itensCompra = form.watch("itens") ?? [];
   const freteCompra = form.watch("frete") ?? "0.00";
+  const descontoCompra = form.watch("desconto") ?? "0.00";
   const totalItens = itensCompra.reduce((total, item) => total + Number(item.quantidade || 0) * Number(item.valorUnitario || 0), 0);
-  const totalCompra = totalItens + Number(freteCompra || 0);
+  const totalCompra = totalItens + Number(freteCompra || 0) - Number(descontoCompra || 0);
 
   useEffect(() => {
     if (itensCompra.length) {
@@ -99,6 +106,15 @@ export function CompraForm({
           <div>
             <CardTitle>{compra ? "Editar compra" : "Nova compra"}</CardTitle>
             <p className="mt-2 text-sm text-[var(--muted-foreground)]">Registre fornecedor, prazo, pagamento e risco operacional no mesmo fluxo.</p>
+            {pedidoOrigem ? (
+              <p className="mt-1 text-sm">
+                Gerada a partir do{" "}
+                <Link href={`/pedidos/${pedidoOrigem.id}`} className="font-medium text-teal-700 hover:underline dark:text-teal-300">
+                  pedido {pedidoOrigem.codigo}
+                </Link>
+                . Ao registrar o recebimento com inspeção aprovada, o pedido é concluído.
+              </p>
+            ) : null}
           </div>
           <div className="rounded-2xl border border-white/35 bg-white/25 px-4 py-3 text-sm text-[var(--muted-foreground)] dark:border-white/8 dark:bg-white/4">
             Status inicial recomendado: <strong className="text-[var(--foreground)]">Pendente</strong>
@@ -271,7 +287,7 @@ export function CompraForm({
               })}
             </div>
             <Error message={form.formState.errors.itens?.message} />
-            <div className="mt-4 grid gap-3 md:grid-cols-3">
+            <div className="mt-4 grid gap-3 md:grid-cols-4">
               <div>
                 <Label>Frete</Label>
                 <Input
@@ -281,6 +297,19 @@ export function CompraForm({
                   onBlur={() => {
                     const v = form.getValues("frete") ?? "";
                     form.setValue("frete", formatCurrencyInput(v) as CompraInput["frete"], { shouldValidate: true });
+                  }}
+                  placeholder="0,00"
+                />
+              </div>
+              <div>
+                <Label>Desconto</Label>
+                <Input
+                  inputMode="decimal"
+                  value={descontoCompra}
+                  onChange={(event) => form.setValue("desconto", parseCurrencyInput(event.target.value) as CompraInput["desconto"], { shouldValidate: true })}
+                  onBlur={() => {
+                    const v = form.getValues("desconto") ?? "";
+                    form.setValue("desconto", formatCurrencyInput(v) as CompraInput["desconto"], { shouldValidate: true });
                   }}
                   placeholder="0,00"
                 />
@@ -320,6 +349,18 @@ export function CompraForm({
                 </Select>
                 <Error message={form.formState.errors.recebimentoOk?.message} />
               </div>
+              <div>
+                <Label>NF</Label>
+                <Input {...form.register("notaFiscal")} placeholder="Número da nota fiscal" />
+                <Error message={form.formState.errors.notaFiscal?.message} />
+              </div>
+              {form.watch("recebimentoOk") === false ? (
+                <div>
+                  <Label>Nº RNC</Label>
+                  <Input {...form.register("numeroRnc")} placeholder="Registro de não conformidade" />
+                  <Error message={form.formState.errors.numeroRnc?.message} />
+                </div>
+              ) : null}
             </div>
           </div>
           <div className="md:col-span-2">

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { auth } from "@/lib/auth";
+import { requireRole } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 import { manutencaoSchema } from "@/lib/validations/manutencao";
 
@@ -24,25 +24,26 @@ function manutencaoData(input: ReturnType<typeof manutencaoSchema.parse>, criado
 }
 
 export async function createManutencaoAction(payload: unknown) {
-  const session = await auth();
+  const user = await requireRole();
   const parsed = manutencaoSchema.parse(payload);
-  const manutencao = await prisma.manutencao.create({ data: manutencaoData(parsed, session!.user.id) });
+  const manutencao = await prisma.manutencao.create({ data: manutencaoData(parsed, user.id) });
   revalidatePath("/manutencoes");
   return manutencao.id;
 }
 
 export async function updateManutencaoAction(id: string, payload: unknown) {
-  const session = await auth();
+  const user = await requireRole();
   const parsed = manutencaoSchema.parse(payload);
   await prisma.manutencao.update({
     where: { id },
-    data: manutencaoData(parsed, session!.user.id),
+    data: manutencaoData(parsed, user.id),
   });
   revalidatePath("/manutencoes");
   revalidatePath(`/manutencoes/${id}`);
 }
 
 export async function deleteManutencaoAction(id: string) {
+  await requireRole();
   await prisma.manutencao.delete({ where: { id } });
   revalidatePath("/manutencoes");
 }

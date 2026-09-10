@@ -26,10 +26,13 @@ export const compraSchema = z
     whatsappDestino: z.string().trim().optional().or(z.literal("")),
     valor: z.string().optional().or(z.literal("")),
     frete: z.string().optional().or(z.literal("")),
+    desconto: z.string().optional().or(z.literal("")),
     itens: z.array(compraItemSchema).optional().default([]),
     recebidoPor: z.string().trim().max(120, "Use no maximo 120 caracteres").optional().or(z.literal("")),
     recebidoEm: z.string().optional().or(z.literal("")),
     recebimentoOk: z.boolean().optional(),
+    notaFiscal: z.string().trim().max(60, "Use no maximo 60 caracteres").optional().or(z.literal("")),
+    numeroRnc: z.string().trim().max(60, "Use no maximo 60 caracteres").optional().or(z.literal("")),
     observacoes: z.string().optional().or(z.literal("")),
   })
   .superRefine((data, ctx) => {

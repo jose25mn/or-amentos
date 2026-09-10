@@ -4,17 +4,19 @@ import Link from "next/link";
 import { X, Zap } from "lucide-react";
 import { usePathname } from "next/navigation";
 
-import { navItems } from "@/components/layout/Sidebar";
+import { NavBadge, navItems } from "@/components/layout/Sidebar";
 import { cn } from "@/lib/utils";
 
 export function MobileNav({
   open,
   onClose,
   role,
+  badges = {},
 }: {
   open: boolean;
   onClose: () => void;
   role: string;
+  badges?: Record<string, number>;
 }) {
   return (
     <>
@@ -61,7 +63,7 @@ export function MobileNav({
             {navItems
               .filter((item) => !item.roles || item.roles.includes(role))
               .map((item) => (
-                <MobileLink key={item.href} href={item.href} label={item.label} icon={<item.icon className="h-4.5 w-4.5" />} onClose={onClose} />
+                <MobileLink key={item.href} href={item.href} label={item.label} badge={badges[item.href]} icon={<item.icon className="h-4.5 w-4.5" />} onClose={onClose} />
               ))}
           </div>
         </nav>
@@ -73,11 +75,13 @@ export function MobileNav({
 function MobileLink({
   href,
   label,
+  badge,
   icon,
   onClose,
 }: {
   href: string;
   label: string;
+  badge?: number;
   icon: React.ReactNode;
   onClose: () => void;
 }) {
@@ -103,6 +107,7 @@ function MobileLink({
         <span className={active ? "text-teal-700 dark:text-teal-300" : "text-slate-400"}>{icon}</span>
       </div>
       <span className="flex-1">{label}</span>
+      {badge ? <NavBadge value={badge} /> : null}
       {active ? <div className="h-2 w-2 rounded-full bg-teal-600 dark:bg-teal-300" /> : null}
     </Link>
   );

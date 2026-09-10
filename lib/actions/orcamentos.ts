@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { FormaPagamento, Prisma, StatusCompra, StatusManutencao, StatusOrcamento, TipoOrcamento } from "@prisma/client";
 
-import { auth } from "@/lib/auth";
+import { requireRole, ROLES_ORCAMENTOS } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 import { orcamentoSchema, orcamentoStatusUpdateSchema } from "@/lib/validations/orcamento";
 
@@ -116,14 +116,14 @@ function compraData(input: ReturnType<typeof orcamentoSchema.parse>) {
 }
 
 export async function createOrcamentoAction(payload: unknown) {
-  const session = await auth();
+  const user = await requireRole(ROLES_ORCAMENTOS);
   const parsed = orcamentoSchema.parse(payload);
   await prisma.$transaction(async (tx) => {
     const orcamento = await tx.orcamento.create({
       data: {
         ...orcamentoData(parsed),
         dataAprovacao: isApprovedStatus(parsed.status) ? new Date() : null,
-        criadoPorId: session!.user.id,
+        criadoPorId: user.id,
       },
     });
     if (parsed.tipo === TipoOrcamento.COMPRA) {
@@ -139,7 +139,7 @@ export async function createOrcamentoAction(payload: unknown) {
       const compra = await tx.compra.create({
         data: {
           ...compraData(parsed),
-          criadoPorId: session!.user.id,
+          criadoPorId: user.id,
         },
       });
       const compraItens = compraItensFromOrcamentoData(parsed);
@@ -162,6 +162,7 @@ export async function createOrcamentoAction(payload: unknown) {
 }
 
 export async function updateOrcamentoAction(id: string, payload: unknown) {
+  await requireRole(ROLES_ORCAMENTOS);
   const parsed = orcamentoSchema.parse(payload);
   const current = await prisma.orcamento.findUnique({ where: { id }, select: { status: true, dataAprovacao: true, compraGeradaId: true, criadoPorId: true } });
   const nextApproved = isApprovedStatus(parsed.status);
@@ -226,7 +227,7 @@ export async function updateOrcamentoAction(id: string, payload: unknown) {
 }
 
 export async function updateOrcamentoStatusAction(id: string, payload: unknown) {
-  const session = await auth();
+  const user = await requireRole(ROLES_ORCAMENTOS);
   const parsed = orcamentoStatusUpdateSchema.parse(payload);
   const current = await prisma.orcamento.findUnique({
     where: { id },
@@ -256,7 +257,7 @@ export async function updateOrcamentoStatusAction(id: string, payload: unknown) 
       where: { id },
       data: {
         status: parsed.status,
-        aprovadoPorId: nextApproved ? parsed.aprovadoPorId || session?.user.id || null : null,
+        aprovadoPorId: nextApproved ? parsed.aprovadoPorId || user.id || null : null,
         dataAprovacao: nextApproved ? (previousApproved ? current.dataAprovacao ?? new Date() : new Date()) : null,
       },
     });
@@ -276,7 +277,7 @@ export async function updateOrcamentoStatusAction(id: string, payload: unknown) 
         const compra = await tx.compra.create({
           data: {
             ...statusCompraData(parsed, current),
-            criadoPorId: session?.user.id ?? current.criadoPorId,
+            criadoPorId: user.id ?? current.criadoPorId,
           },
         });
         await tx.orcamento.update({
@@ -301,7 +302,7 @@ export async function updateOrcamentoStatusAction(id: string, payload: unknown) 
         const manutencao = await tx.manutencao.create({
           data: {
             ...statusManutencaoData(parsed, current),
-            criadoPorId: session?.user.id ?? current.criadoPorId,
+            criadoPorId: user.id ?? current.criadoPorId,
           },
         });
         await tx.orcamento.update({
@@ -322,6 +323,7 @@ export async function updateOrcamentoStatusAction(id: string, payload: unknown) 
 }
 
 export async function deleteOrcamentoAction(id: string) {
+  await requireRole(ROLES_ORCAMENTOS);
   await prisma.orcamento.delete({ where: { id } });
   revalidatePath("/");
   revalidatePath("/orcamentos");

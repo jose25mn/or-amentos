@@ -1,21 +1,15 @@
-import { FormaPagamento, PrioridadeManutencao, Role, StatusCompra, StatusManutencao, StatusOrcamento, StatusPedido } from "@prisma/client";
+import { FormaPagamento, PrioridadeManutencao, Role, StatusCompra, StatusManutencao, StatusOrcamento } from "@prisma/client";
 import { addDays, endOfMonth, isAfter, isBefore, startOfMonth, subMonths } from "date-fns";
 
 import { prisma } from "@/lib/prisma";
 import { proximoVencimentoRecorrente } from "@/lib/recorrencia";
+import { calcularTotaisPedido, codigoPedido } from "@/lib/pedidos/regras";
 import { decimalToNumber } from "@/lib/utils";
-import type { CompraRow, ManutencaoRow, OrcamentoRow, PedidoRow } from "@/types";
+import type { CompraRow, LinkSolicitacaoRow, ManutencaoRow, OrcamentoRow, PedidoDetalhe, PedidoPublicoView, PedidoRow } from "@/types";
 
-export const formaPagamentoLabels: Record<FormaPagamento, string> = {
-  BOLETO: "Boleto",
-  PIX: "PIX",
-  CARTAO_CREDITO: "Cartão de crédito",
-  CARTAO_DEBITO: "Cartão de débito",
-  TRANSFERENCIA: "Transferência",
-  DINHEIRO: "Dinheiro",
-  CHEQUE: "Cheque",
-  PARCELADO: "Parcelado",
-};
+export { pedidoStatusLabels } from "@/lib/pedidos/regras";
+
+export { formaPagamentoLabels } from "@/lib/labels";
 
 export const roleLabels: Record<Role, string> = {
   ADMIN: "Admin",
@@ -56,19 +50,12 @@ export const prioridadeManutencaoLabels: Record<PrioridadeManutencao, string> = 
   CRITICA: "Critica",
 };
 
-export const pedidoStatusLabels: Record<StatusPedido, string> = {
-  SOLICITADO: "Solicitado",
-  EM_ANALISE: "Em analise",
-  APROVADO: "Aprovado",
-  RECUSADO: "Recusado",
-  ATENDIDO: "Atendido",
-};
-
 export async function getCompras() {
   const compras = await prisma.compra.findMany({
     include: {
       fornecedor: true,
       itens: true,
+      pedidoOrigem: { select: { id: true, numero: true } },
     },
     orderBy: {
       dataCompra: "desc",
@@ -99,9 +86,13 @@ export async function getCompras() {
       : null,
     valor: decimalToNumber(compra.valor),
     frete: decimalToNumber(compra.frete),
+    desconto: decimalToNumber(compra.desconto),
     recebidoPor: compra.recebidoPor,
     recebidoEm: compra.recebidoEm?.toISOString() ?? null,
     recebimentoOk: compra.recebimentoOk,
+    notaFiscal: compra.notaFiscal,
+    numeroRnc: compra.numeroRnc,
+    pedidoOrigem: compra.pedidoOrigem ? { id: compra.pedidoOrigem.id, codigo: codigoPedido(compra.pedidoOrigem.numero) } : null,
     itens: compra.itens.map((item) => ({
       id: item.id,
       produto: item.produto,
@@ -189,18 +180,212 @@ export async function getManutencoes() {
 
 export async function getPedidos() {
   const pedidos = await prisma.pedido.findMany({
+    include: {
+      itens: { orderBy: { ordem: "asc" } },
+      fornecedor: { select: { nome: true } },
+      responsavel: { select: { nome: true } },
+      link: { select: { nome: true } },
+    },
     orderBy: { criadoEm: "desc" },
   });
 
-  return pedidos.map<PedidoRow>((pedido) => ({
+  return pedidos.map<PedidoRow>((pedido) => {
+    const totais = calcularTotaisPedido({
+      itens: pedido.itens.map((item) => ({
+        quantidade: item.quantidade,
+        valorUnitario: item.valorUnitario === null ? null : decimalToNumber(item.valorUnitario),
+      })),
+      frete: decimalToNumber(pedido.frete),
+      descontoValor: decimalToNumber(pedido.descontoValor),
+    });
+    const [primeiro, ...resto] = pedido.itens;
+
+    return {
+      id: pedido.id,
+      numero: pedido.numero,
+      codigo: codigoPedido(pedido.numero),
+      solicitanteNome: pedido.solicitanteNome,
+      setor: pedido.setor,
+      dataPedido: pedido.dataPedido.toISOString(),
+      prazoEntrega: pedido.prazoEntrega?.toISOString() ?? null,
+      motivo: pedido.motivo,
+      status: pedido.status,
+      itensResumo: primeiro ? `${primeiro.quantidade} ${primeiro.unidade} ${primeiro.descricao}${resto.length ? ` +${resto.length}` : ""}` : "-",
+      quantidadeItens: pedido.itens.length,
+      valorLiquido: totais.precificado ? totais.liquido : null,
+      fornecedorNome: pedido.fornecedor?.nome ?? null,
+      responsavelNome: pedido.responsavel?.nome ?? null,
+      linkNome: pedido.link?.nome ?? null,
+      criadoEm: pedido.criadoEm.toISOString(),
+    };
+  });
+}
+
+export async function getPedidoDetalhe(id: string): Promise<PedidoDetalhe | null> {
+  const pedido = await prisma.pedido.findUnique({
+    where: { id },
+    include: {
+      itens: { orderBy: { ordem: "asc" } },
+      eventos: { orderBy: { criadoEm: "asc" }, include: { autorUsuario: { select: { nome: true } } } },
+      cotacoes: { orderBy: { criadoEm: "asc" }, include: { fornecedor: { select: { nome: true } }, itens: true } },
+      fornecedor: { select: { nome: true } },
+      responsavel: { select: { nome: true } },
+      decididoPor: { select: { nome: true } },
+      link: { select: { nome: true } },
+      compraGerada: true,
+    },
+  });
+  if (!pedido) return null;
+
+  const quantidadePorItem = new Map(pedido.itens.map((item) => [item.id, item.quantidade]));
+
+  return {
     id: pedido.id,
-    nome: pedido.nome,
-    produto: pedido.produto,
+    numero: pedido.numero,
+    codigo: codigoPedido(pedido.numero),
+    tokenAcompanhamento: pedido.tokenAcompanhamento,
+    linkNome: pedido.link?.nome ?? null,
+    solicitanteNome: pedido.solicitanteNome,
+    solicitanteEmail: pedido.solicitanteEmail,
+    solicitanteTelefone: pedido.solicitanteTelefone,
+    setor: pedido.setor,
     dataPedido: pedido.dataPedido.toISOString(),
+    prazoEntrega: pedido.prazoEntrega?.toISOString() ?? null,
     motivo: pedido.motivo,
+    fornecedorSugerido: pedido.fornecedorSugerido,
+    observacoesSolicitante: pedido.observacoesSolicitante,
     status: pedido.status,
-    observacoes: pedido.observacoes,
+    responsavelId: pedido.responsavelId,
+    responsavelNome: pedido.responsavel?.nome ?? null,
+    fornecedorId: pedido.fornecedorId,
+    fornecedorNome: pedido.fornecedor?.nome ?? null,
+    formaPagamento: pedido.formaPagamento,
+    faturadoPara: pedido.faturadoPara,
+    vencimentoBoleto: pedido.vencimentoBoleto?.toISOString() ?? null,
+    frete: decimalToNumber(pedido.frete),
+    descontoPercentual: decimalToNumber(pedido.descontoPercentual),
+    descontoValor: decimalToNumber(pedido.descontoValor),
+    observacoesInternas: pedido.observacoesInternas,
+    decididoPorNome: pedido.decididoPor?.nome ?? null,
+    decididoEm: pedido.decididoEm?.toISOString() ?? null,
+    motivoDecisao: pedido.motivoDecisao,
+    compraGerada: pedido.compraGerada
+      ? {
+          id: pedido.compraGerada.id,
+          nome: pedido.compraGerada.nome,
+          status: pedido.compraGerada.status,
+          valor: decimalToNumber(pedido.compraGerada.valor),
+          recebidoPor: pedido.compraGerada.recebidoPor,
+          recebidoEm: pedido.compraGerada.recebidoEm?.toISOString() ?? null,
+          recebimentoOk: pedido.compraGerada.recebimentoOk,
+          notaFiscal: pedido.compraGerada.notaFiscal,
+          numeroRnc: pedido.compraGerada.numeroRnc,
+        }
+      : null,
+    itens: pedido.itens.map((item) => ({
+      id: item.id,
+      ordem: item.ordem,
+      quantidade: item.quantidade,
+      unidade: item.unidade,
+      descricao: item.descricao,
+      valorUnitario: item.valorUnitario === null ? null : decimalToNumber(item.valorUnitario),
+    })),
+    eventos: pedido.eventos.map((evento) => ({
+      id: evento.id,
+      statusDe: evento.statusDe,
+      statusPara: evento.statusPara,
+      descricao: evento.descricao,
+      comentario: evento.comentario,
+      publico: evento.publico,
+      autorNome: evento.autorUsuario?.nome ?? null,
+      criadoEm: evento.criadoEm.toISOString(),
+    })),
+    cotacoes: pedido.cotacoes.map((cotacao) => {
+      const itens = cotacao.itens.map((item) => ({ pedidoItemId: item.pedidoItemId, valorUnitario: decimalToNumber(item.valorUnitario) }));
+      const totais = calcularTotaisPedido({
+        itens: itens.map((item) => ({ quantidade: quantidadePorItem.get(item.pedidoItemId) ?? 0, valorUnitario: item.valorUnitario })),
+        frete: decimalToNumber(cotacao.frete),
+        descontoValor: decimalToNumber(cotacao.descontoValor),
+      });
+      return {
+        id: cotacao.id,
+        fornecedorId: cotacao.fornecedorId,
+        fornecedorNome: cotacao.fornecedor.nome,
+        formaPagamento: cotacao.formaPagamento,
+        prazoEntregaDias: cotacao.prazoEntregaDias,
+        frete: decimalToNumber(cotacao.frete),
+        descontoValor: decimalToNumber(cotacao.descontoValor),
+        observacoes: cotacao.observacoes,
+        selecionada: cotacao.selecionada,
+        itens,
+        total: totais.liquido,
+        criadoEm: cotacao.criadoEm.toISOString(),
+      };
+    }),
     criadoEm: pedido.criadoEm.toISOString(),
+  };
+}
+
+export async function getPedidoPublico(token: string): Promise<PedidoPublicoView | null> {
+  if (!token || token.length > 128) return null;
+  const pedido = await prisma.pedido.findUnique({
+    where: { tokenAcompanhamento: token },
+    include: {
+      itens: { orderBy: { ordem: "asc" } },
+      eventos: { where: { publico: true }, orderBy: { criadoEm: "asc" } },
+    },
+  });
+  if (!pedido) return null;
+
+  return {
+    codigo: codigoPedido(pedido.numero),
+    solicitanteNome: pedido.solicitanteNome,
+    solicitanteEmail: pedido.solicitanteEmail,
+    solicitanteTelefone: pedido.solicitanteTelefone,
+    setor: pedido.setor,
+    dataPedido: pedido.dataPedido.toISOString(),
+    prazoEntrega: pedido.prazoEntrega?.toISOString() ?? null,
+    motivo: pedido.motivo,
+    fornecedorSugerido: pedido.fornecedorSugerido,
+    observacoesSolicitante: pedido.observacoesSolicitante,
+    status: pedido.status,
+    motivoDecisao: pedido.motivoDecisao,
+    itens: pedido.itens.map((item) => ({ id: item.id, quantidade: item.quantidade, unidade: item.unidade, descricao: item.descricao })),
+    eventos: pedido.eventos.map((evento) => ({
+      id: evento.id,
+      statusPara: evento.statusPara,
+      descricao: evento.descricao,
+      comentario: evento.comentario,
+      criadoEm: evento.criadoEm.toISOString(),
+    })),
+    criadoEm: pedido.criadoEm.toISOString(),
+  };
+}
+
+export async function getLinkSolicitacaoAtivo(token: string) {
+  if (!token || token.length > 128) return null;
+  const link = await prisma.linkSolicitacao.findUnique({ where: { token } });
+  if (!link || !link.ativo) return null;
+  if (link.expiraEm && link.expiraEm < new Date()) return null;
+  return link;
+}
+
+export async function getLinksSolicitacao() {
+  const links = await prisma.linkSolicitacao.findMany({
+    include: { criadoPor: { select: { nome: true } }, _count: { select: { pedidos: true } } },
+    orderBy: { criadoEm: "desc" },
+  });
+
+  return links.map<LinkSolicitacaoRow>((link) => ({
+    id: link.id,
+    token: link.token,
+    nome: link.nome,
+    setor: link.setor,
+    ativo: link.ativo,
+    expiraEm: link.expiraEm?.toISOString() ?? null,
+    criadoPorNome: link.criadoPor?.nome ?? null,
+    totalPedidos: link._count.pedidos,
+    criadoEm: link.criadoEm.toISOString(),
   }));
 }
 

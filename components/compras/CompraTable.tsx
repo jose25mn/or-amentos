@@ -39,6 +39,8 @@ export function CompraTable({
     recebidoPor: "",
     recebidoEm: formatDatetimeLocalMinute(new Date()),
     recebimentoOk: "true",
+    notaFiscal: "",
+    numeroRnc: "",
   });
   const [filters, setFilters] = useState({
     search: "",
@@ -93,6 +95,8 @@ export function CompraTable({
         recebidoPor: row.recebidoPor ?? "",
         recebidoEm: row.recebidoEm ? formatDatetimeLocalMinute(row.recebidoEm) : formatDatetimeLocalMinute(new Date()),
         recebimentoOk: row.recebimentoOk === null ? "true" : row.recebimentoOk ? "true" : "false",
+        notaFiscal: row.notaFiscal ?? "",
+        numeroRnc: row.numeroRnc ?? "",
       });
       setRecebimentoDialog(row);
       return;
@@ -121,6 +125,8 @@ export function CompraTable({
       recebidoPor: recebimentoPayload.recebidoPor,
       recebidoEm: recebimentoPayload.recebidoEm,
       recebimentoOk: recebimentoPayload.recebimentoOk === "true",
+      notaFiscal: recebimentoPayload.notaFiscal,
+      numeroRnc: recebimentoPayload.numeroRnc,
     });
   }
 
@@ -237,12 +243,32 @@ export function CompraTable({
             />
           </div>
           <div>
-            <Label required>Estava tudo ok?</Label>
+            <Label required>Estava tudo ok? (inspeção)</Label>
             <Select value={recebimentoPayload.recebimentoOk} onChange={(event) => setRecebimentoPayload((state) => ({ ...state, recebimentoOk: event.target.value }))}>
-              <option value="true">Sim</option>
-              <option value="false">Nao</option>
+              <option value="true">Sim - aprovado</option>
+              <option value="false">Nao - reprovado</option>
             </Select>
           </div>
+          <div>
+            <Label>NF</Label>
+            <Input
+              value={recebimentoPayload.notaFiscal}
+              maxLength={60}
+              onChange={(event) => setRecebimentoPayload((state) => ({ ...state, notaFiscal: event.target.value }))}
+              placeholder="Número da nota fiscal"
+            />
+          </div>
+          {recebimentoPayload.recebimentoOk === "false" ? (
+            <div>
+              <Label>Nº RNC</Label>
+              <Input
+                value={recebimentoPayload.numeroRnc}
+                maxLength={60}
+                onChange={(event) => setRecebimentoPayload((state) => ({ ...state, numeroRnc: event.target.value }))}
+                placeholder="Registro de não conformidade"
+              />
+            </div>
+          ) : null}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setRecebimentoDialog(null)}>
               Cancelar

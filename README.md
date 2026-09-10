@@ -101,6 +101,18 @@ Notas:
 - Sem o binario, a consulta cai para o leitor `r.jina.ai` e depois para o `fetch` nativo. O basico continua funcionando, mas os indicadores extras (respondidas, voltaria a negociar, nota do consumidor) dependem de um host que so responde via `curl-impersonate`.
 - Reinstalar o binario apos recriar o servidor, senao a funcionalidade degrada em silencio.
 
+## Pedidos de compra por link
+
+Baseado na planilha "REG xx Pedido de Compra". Quem precisa de material preenche o pedido por um link, sem login; o responsavel analisa, orca e aprova no sistema.
+
+- Link geral: `/solicitar-pedido`. Links por setor (identificam a origem e preenchem o setor): tela **Pedidos de compra > Links por setor**, rota `/solicitar-pedido/<token>`.
+- Depois de enviar, o solicitante recebe um link `/acompanhar/<token>` para ver o status, o historico publico e reenviar o pedido quando for pedido um ajuste. Se informar e-mail, recebe as atualizacoes via Resend.
+- Fluxo: `SOLICITADO -> EM_ANALISE -> EM_COTACAO -> APROVADO -> ATENDIDO`, com `AJUSTE_SOLICITADO`, `RECUSADO` e `CANCELADO`. As regras ficam em [lib/pedidos/regras.ts](./lib/pedidos/regras.ts).
+- Permissoes: `ADMIN` aprova, recusa, reabre e exclui; `ADMIN` e `COMPRADOR` analisam, pedem ajuste, registram cotacoes e criam links; os demais perfis so visualizam.
+- Aprovar gera uma compra `PENDENTE` com os itens, fornecedor, desconto e frete. Ao registrar o recebimento com inspecao aprovada (NF, inspecionado por), o pedido vira `ATENDIDO`; reprovada registra o numero da RNC no historico.
+- `/imprimir/pedido/<id>` reproduz o layout da planilha para imprimir ou salvar em PDF.
+- Protecoes do formulario publico: campo honeypot anti-robo e limite de 10 pedidos por hora por IP (guardado como hash).
+
 ## Observacoes de producao
 
 - O build de producao deve passar antes do primeiro deploy.

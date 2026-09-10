@@ -17,7 +17,7 @@ const baseNavItems: NavItem[] = [
   { href: "/orcamentos/compras", label: "Orçamentos de compras", icon: FileText, hideFor: ["COMPRADOR"] },
   { href: "/orcamentos/manutencoes", label: "Orçamentos de manutenções", icon: ClipboardList, hideFor: ["COMPRADOR"] },
   { href: "/compras", label: "Compras", icon: ShoppingCart, hideFor: ["VENDEDOR"] },
-  { href: "/pedidos", label: "Pedidos", icon: PackagePlus },
+  { href: "/pedidos", label: "Pedidos de compra", icon: PackagePlus },
   { href: "/fornecedores", label: "Fornecedores", icon: Building2, hideFor: ["VENDEDOR"] },
   { href: "/manutencoes", label: "Manutenções", icon: Wrench },
 ];
@@ -27,7 +27,7 @@ export const navItems = baseNavItems.map((item) => ({
   roles: item.roles ?? ["ADMIN", "COMPRADOR", "VENDEDOR", "VIEWER"].filter((role) => !item.hideFor?.includes(role)),
 }));
 
-export function Sidebar({ pathname, role }: { pathname: string; role: string }) {
+export function Sidebar({ pathname, role, badges = {} }: { pathname: string; role: string; badges?: Record<string, number> }) {
   const mainItems = navItems.filter((item) => item.roles.includes(role));
 
   return (
@@ -80,6 +80,7 @@ export function Sidebar({ pathname, role }: { pathname: string; role: string }) 
                   />
                 </div>
                 <span className="flex-1">{item.label}</span>
+                {badges[item.href] ? <NavBadge value={badges[item.href]} /> : null}
                 {active ? <div className="h-2 w-2 rounded-full bg-teal-600 dark:bg-teal-300" /> : null}
               </Link>
             );
@@ -87,5 +88,13 @@ export function Sidebar({ pathname, role }: { pathname: string; role: string }) 
         </div>
       </nav>
     </aside>
+  );
+}
+
+export function NavBadge({ value }: { value: number }) {
+  return (
+    <span className="min-w-5 rounded-full bg-amber-500 px-1.5 py-0.5 text-center text-[11px] font-semibold text-white" title={`${value} novo(s)`}>
+      {value > 99 ? "99+" : value}
+    </span>
   );
 }
