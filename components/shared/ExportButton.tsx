@@ -5,17 +5,10 @@ import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { downloadCSV } from "@/lib/utils";
 
-export function ExportButton({
-  filename,
-  rows,
-}: {
-  filename: string;
-  rows: Record<string, unknown>[];
-}) {
+export function ExportButton({ filename, rows, label = "Exportar CSV" }: { filename: string; rows: Record<string, unknown>[]; label?: string }) {
   return (
-    <Button type="button" variant="outline" onClick={() => downloadCSV(filename, rows)}>
-      <Download className="mr-2 h-4 w-4" />
-      Exportar CSV
+    <Button variant="outline" onClick={() => downloadCSV(filename, rows)} disabled={!rows.length}>
+      <Download /> {label}
     </Button>
   );
 }

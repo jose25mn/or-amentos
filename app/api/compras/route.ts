@@ -1,16 +1,18 @@
-import { NextResponse } from "next/server";
-
-import { auth } from "@/lib/auth";
+import { responder } from "@/lib/api";
 import { getCompras } from "@/lib/data";
-import { createCompraAction } from "@/lib/actions/compras";
+import { criarCompra } from "@/lib/services/compras";
+import { exigirContexto } from "@/lib/tenant";
 
 export async function GET() {
-  await auth();
-  const compras = await getCompras();
-  return NextResponse.json(compras);
+  return responder(async () => {
+    const ctx = await exigirContexto("compras");
+    return getCompras(ctx.empresaId);
+  });
 }
 
 export async function POST(request: Request) {
-  await createCompraAction(await request.json());
-  return NextResponse.json({ success: true });
+  return responder(async () => {
+    const ctx = await exigirContexto("compras", "escrever");
+    return criarCompra(ctx, await request.json());
+  });
 }

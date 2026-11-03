@@ -1,173 +1,179 @@
 "use client";
 
+import { endOfDay, startOfMonth, startOfYear, subDays } from "date-fns";
 import { useMemo, useState } from "react";
 
 import { ExportButton } from "@/components/shared/ExportButton";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Segmented } from "@/components/shared/Segmented";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
-import { formaPagamentoLabels } from "@/lib/data";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { compraStatusLabels, formaPagamentoLabels, numeroDoc, orcamentoStatusLabels, STATUS_APROVADOS } from "@/lib/labels";
+import { formatCurrency, formatDate, formatDateInput } from "@/lib/utils";
 import type { CompraRow, OrcamentoRow } from "@/types";
 
-export function RelatoriosClient({
-  compras,
-  orcamentos,
-  fornecedores,
-  clientes,
-}: {
-  compras: CompraRow[];
-  orcamentos: OrcamentoRow[];
-  fornecedores: { id: string; nome: string }[];
-  clientes: { id: string; nome: string }[];
-}) {
-  const [periodo, setPeriodo] = useState({ inicio: "", fim: "" });
-  const [compraFiltro, setCompraFiltro] = useState({ fornecedorId: "", status: "", formaPagamento: "" });
-  const [orcamentoFiltro, setOrcamentoFiltro] = useState({ clienteId: "", status: "" });
+type Periodo = "mes" | "30" | "90" | "ano" | "custom";
 
-  const comprasFiltradas = useMemo(
-    () =>
-      compras.filter((item) => {
-        if (periodo.inicio && new Date(item.dataCompra) < new Date(periodo.inicio)) return false;
-        if (periodo.fim && new Date(item.dataCompra) > new Date(periodo.fim)) return false;
-        if (compraFiltro.fornecedorId && item.fornecedorId !== compraFiltro.fornecedorId) return false;
-        if (compraFiltro.status && item.status !== compraFiltro.status) return false;
-        if (compraFiltro.formaPagamento && item.formaPagamento !== compraFiltro.formaPagamento) return false;
-        return true;
-      }),
-    [compraFiltro, compras, periodo],
-  );
+export function RelatoriosClient({ compras, orcamentos }: { compras: CompraRow[]; orcamentos: OrcamentoRow[] }) {
+  const [periodo, setPeriodo] = useState<Periodo>("mes");
+  const [custom, setCustom] = useState({ inicio: formatDateInput(startOfMonth(new Date())), fim: formatDateInput(new Date()) });
 
-  const orcamentosFiltrados = useMemo(
-    () =>
-      orcamentos.filter((item) => {
-        if (periodo.inicio && new Date(item.dataOrcamento) < new Date(periodo.inicio)) return false;
-        if (periodo.fim && new Date(item.dataOrcamento) > new Date(periodo.fim)) return false;
-        if (orcamentoFiltro.clienteId && item.clienteId !== orcamentoFiltro.clienteId) return false;
-        if (orcamentoFiltro.status && item.status !== orcamentoFiltro.status) return false;
-        return true;
-      }),
-    [orcamentoFiltro, orcamentos, periodo],
-  );
+  const { inicio, fim } = useMemo(() => {
+    const agora = new Date();
+    if (periodo === "mes") return { inicio: startOfMonth(agora), fim: endOfDay(agora) };
+    if (periodo === "30") return { inicio: subDays(agora, 30), fim: endOfDay(agora) };
+    if (periodo === "90") return { inicio: subDays(agora, 90), fim: endOfDay(agora) };
+    if (periodo === "ano") return { inicio: startOfYear(agora), fim: endOfDay(agora) };
+    return { inicio: new Date(`${custom.inicio}T00:00:00`), fim: endOfDay(new Date(`${custom.fim}T00:00:00`)) };
+  }, [custom, periodo]);
 
-  const rankingFornecedores = useMemo(() => {
-    const grouped = new Map<string, { fornecedor: string; volume: number; total: number }>();
-    comprasFiltradas.forEach((item) => {
-      const current = grouped.get(item.fornecedorId) ?? { fornecedor: item.fornecedorNome, volume: 0, total: 0 };
-      current.volume += 1;
-      current.total += item.valor;
-      grouped.set(item.fornecedorId, current);
+  const dentro = (iso: string) => {
+    const date = new Date(iso);
+    return date >= inicio && date <= fim;
+  };
+
+  const comprasP = compras.filter((item) => item.status !== "CANCELADO" && dentro(item.dataCompra));
+  const orcP = orcamentos.filter((item) => dentro(item.dataOrcamento));
+  const aprovadosP = orcP.filter((item) => STATUS_APROVADOS.includes(item.status));
+  const decididosP = orcP.filter((item) => STATUS_APROVADOS.includes(item.status) || item.status === "REPROVADO");
+
+  const ranking = <T,>(itens: T[], chave: (item: T) => string, valor: (item: T) => number) => {
+    const mapa = new Map<string, { nome: string; qtd: number; total: number }>();
+    itens.forEach((item) => {
+      const nome = chave(item);
+      const atual = mapa.get(nome) ?? { nome, qtd: 0, total: 0 };
+      atual.qtd += 1;
+      atual.total += valor(item);
+      mapa.set(nome, atual);
     });
-    return [...grouped.values()].sort((a, b) => b.total - a.total);
-  }, [comprasFiltradas]);
+    return [...mapa.values()].sort((a, b) => b.total - a.total);
+  };
+
+  const porFornecedor = ranking(comprasP, (c) => c.fornecedorNome, (c) => c.valor);
+  const porCliente = ranking(aprovadosP, (o) => o.clienteNome, (o) => o.valor);
 
   return (
     <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Filtros de período</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-4 md:grid-cols-2">
-          <div>
-            <Label>Data inicial</Label>
-            <Input type="date" value={periodo.inicio} onChange={(event) => setPeriodo((state) => ({ ...state, inicio: event.target.value }))} />
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <Segmented
+          label="Período"
+          value={periodo}
+          onChange={setPeriodo}
+          options={[
+            { value: "mes", label: "Este mês" },
+            { value: "30", label: "30 dias" },
+            { value: "90", label: "90 dias" },
+            { value: "ano", label: "Este ano" },
+            { value: "custom", label: "Escolher datas" },
+          ]}
+        />
+        {periodo === "custom" ? (
+          <div className="flex gap-2">
+            <div>
+              <Label htmlFor="rel-ini">De</Label>
+              <Input id="rel-ini" type="date" value={custom.inicio} onChange={(e) => setCustom((s) => ({ ...s, inicio: e.target.value }))} />
+            </div>
+            <div>
+              <Label htmlFor="rel-fim">Até</Label>
+              <Input id="rel-fim" type="date" value={custom.fim} onChange={(e) => setCustom((s) => ({ ...s, fim: e.target.value }))} />
+            </div>
           </div>
-          <div>
-            <Label>Data final</Label>
-            <Input type="date" value={periodo.fim} onChange={(event) => setPeriodo((state) => ({ ...state, fim: event.target.value }))} />
-          </div>
-        </CardContent>
-      </Card>
+        ) : null}
+      </div>
 
-      <section className="grid gap-6 xl:grid-cols-3">
-        <ReportCard title="Relatório de compras">
-          <Select value={compraFiltro.fornecedorId} onChange={(event) => setCompraFiltro((state) => ({ ...state, fornecedorId: event.target.value }))}>
-            <option value="">Todos os fornecedores</option>
-            {fornecedores.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.nome}
-              </option>
-            ))}
-          </Select>
-          <Select value={compraFiltro.status} onChange={(event) => setCompraFiltro((state) => ({ ...state, status: event.target.value }))}>
-            <option value="">Todos os status</option>
-            {Array.from(new Set(compras.map((item) => item.status))).map((status) => (
-              <option key={status} value={status}>
-                {status}
-              </option>
-            ))}
-          </Select>
-          <Select value={compraFiltro.formaPagamento} onChange={(event) => setCompraFiltro((state) => ({ ...state, formaPagamento: event.target.value }))}>
-            <option value="">Todas as formas</option>
-            {Array.from(new Set(compras.map((item) => item.formaPagamento))).map((forma) => (
-              <option key={forma} value={forma}>
-                {formaPagamentoLabels[forma]}
-              </option>
-            ))}
-          </Select>
-          <ExportButton filename="relatorio-compras.csv" rows={comprasFiltradas.map((item) => ({
-            Fornecedor: item.fornecedorNome,
-            Data: formatDate(item.dataCompra),
-            Status: item.status,
-            Valor: formatCurrency(item.valor),
-            Pagamento: formaPagamentoLabels[item.formaPagamento],
-          }))} />
-        </ReportCard>
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[10px] border bg-[var(--border)] lg:grid-cols-4">
+        <Resumo rotulo="Orçamentos emitidos" valor={String(orcP.length)} detalhe={formatCurrency(orcP.reduce((a, o) => a + o.valor, 0))} />
+        <Resumo rotulo="Aprovados" valor={formatCurrency(aprovadosP.reduce((a, o) => a + o.valor, 0))} detalhe={`${aprovadosP.length} orçamentos`} />
+        <Resumo rotulo="Taxa de aprovação" valor={decididosP.length ? `${Math.round((aprovadosP.length / decididosP.length) * 100)}%` : "—"} detalhe={`${decididosP.length} respondidos`} />
+        <Resumo rotulo="Compras" valor={formatCurrency(comprasP.reduce((a, c) => a + c.valor, 0))} detalhe={`${comprasP.length} registros`} />
+      </dl>
 
-        <ReportCard title="Relatório de orçamentos">
-          <Select value={orcamentoFiltro.clienteId} onChange={(event) => setOrcamentoFiltro((state) => ({ ...state, clienteId: event.target.value }))}>
-            <option value="">Todos os clientes</option>
-            {clientes.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.nome}
-              </option>
-            ))}
-          </Select>
-          <Select value={orcamentoFiltro.status} onChange={(event) => setOrcamentoFiltro((state) => ({ ...state, status: event.target.value }))}>
-            <option value="">Todos os status</option>
-            {Array.from(new Set(orcamentos.map((item) => item.status))).map((status) => (
-              <option key={status} value={status}>
-                {status}
-              </option>
-            ))}
-          </Select>
-          <ExportButton filename="relatorio-orcamentos.csv" rows={orcamentosFiltrados.map((item) => ({
-            Cliente: item.clienteNome,
-            Data: formatDate(item.dataOrcamento),
-            Status: item.status,
-            Valor: formatCurrency(item.valor),
-          }))} />
-        </ReportCard>
-
-        <ReportCard title="Ranking de fornecedores">
-          <div className="space-y-2 text-sm">
-            {rankingFornecedores.slice(0, 5).map((item) => (
-              <div key={item.fornecedor} className="flex items-center justify-between rounded-lg border px-3 py-2">
-                <span>{item.fornecedor}</span>
-                <span>{formatCurrency(item.total)}</span>
-              </div>
-            ))}
-          </div>
-          <ExportButton filename="ranking-fornecedores.csv" rows={rankingFornecedores.map((item) => ({
-            Fornecedor: item.fornecedor,
-            Volume: item.volume,
-            Total: formatCurrency(item.total),
-          }))} />
-        </ReportCard>
-      </section>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Ranking
+          titulo="Clientes que mais aprovaram"
+          vazio="Nenhum orçamento aprovado no período."
+          linhas={porCliente}
+          exportar={{
+            arquivo: "orcamentos-periodo.csv",
+            linhas: orcP.map((o) => ({
+              Numero: numeroDoc(o.numero),
+              Cliente: o.clienteNome,
+              Titulo: o.titulo,
+              Data: formatDate(o.dataOrcamento),
+              Situacao: orcamentoStatusLabels[o.status],
+              Valor: o.valor.toFixed(2).replace(".", ","),
+            })),
+            rotulo: "Orçamentos do período",
+          }}
+        />
+        <Ranking
+          titulo="Fornecedores com mais compras"
+          vazio="Nenhuma compra no período."
+          linhas={porFornecedor}
+          exportar={{
+            arquivo: "compras-periodo.csv",
+            linhas: comprasP.map((c) => ({
+              Fornecedor: c.fornecedorNome,
+              Descricao: c.descricao ?? "",
+              Data: formatDate(c.dataCompra),
+              Entrega: compraStatusLabels[c.status],
+              Pagamento: formaPagamentoLabels[c.formaPagamento],
+              Pago: c.pagoEm ? "Sim" : "Nao",
+              Valor: c.valor.toFixed(2).replace(".", ","),
+            })),
+            rotulo: "Compras do período",
+          }}
+        />
+      </div>
     </div>
   );
 }
 
-function ReportCard({ title, children }: { title: string; children: React.ReactNode }) {
+function Resumo({ rotulo, valor, detalhe }: { rotulo: string; valor: string; detalhe: string }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">{children}</CardContent>
-    </Card>
+    <div className="bg-[var(--card)] px-5 py-4">
+      <dt className="text-sm text-[var(--muted-foreground)]">{rotulo}</dt>
+      <dd className="mt-1 font-display text-2xl font-bold tabular">{valor}</dd>
+      <dd className="mt-0.5 text-xs text-[var(--muted-foreground)]">{detalhe}</dd>
+    </div>
+  );
+}
+
+function Ranking({
+  titulo,
+  vazio,
+  linhas,
+  exportar,
+}: {
+  titulo: string;
+  vazio: string;
+  linhas: { nome: string; qtd: number; total: number }[];
+  exportar: { arquivo: string; linhas: Record<string, unknown>[]; rotulo: string };
+}) {
+  const maior = linhas[0]?.total ?? 0;
+  return (
+    <section className="rounded-[10px] border bg-[var(--card)]">
+      <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-4">
+        <h2 className="text-base font-semibold">{titulo}</h2>
+        <ExportButton label="CSV" filename={exportar.arquivo} rows={exportar.linhas} />
+      </div>
+      {linhas.length ? (
+        <ol className="space-y-3 px-5 pb-5 pt-2">
+          {linhas.slice(0, 8).map((linha) => (
+            <li key={linha.nome} className="text-sm">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="truncate font-medium">{linha.nome}</span>
+                <span className="shrink-0 font-semibold tabular">{formatCurrency(linha.total)}</span>
+              </div>
+              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[var(--muted)]">
+                <div className="h-full rounded-full bg-[var(--primary)]" style={{ width: `${maior ? (linha.total / maior) * 100 : 0}%` }} />
+              </div>
+              <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">{linha.qtd} {linha.qtd === 1 ? "registro" : "registros"}</p>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="px-5 pb-5 pt-1 text-sm text-[var(--muted-foreground)]">{vazio}</p>
+      )}
+    </section>
   );
 }

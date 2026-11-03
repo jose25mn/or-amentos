@@ -1,105 +1,81 @@
-import Link from "next/link";
-import { BarChart3, Building2, FileText, LayoutDashboard, Settings, ShoppingCart, Users, Zap } from "lucide-react";
+"use client";
 
+import Link from "next/link";
+import type { Role } from "@prisma/client";
+
+import { Logo } from "@/components/layout/Logo";
+import { ativo, navConfig, navGrupos } from "@/components/layout/nav";
 import { cn } from "@/lib/utils";
 
-export const navItems = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/compras", label: "Compras", icon: ShoppingCart, hideFor: ["VENDEDOR"] },
-  { href: "/orcamentos", label: "Orçamentos", icon: FileText, hideFor: ["COMPRADOR"] },
-  { href: "/fornecedores", label: "Fornecedores", icon: Building2, hideFor: ["VENDEDOR"] },
-  { href: "/clientes", label: "Clientes", icon: Users, hideFor: ["COMPRADOR"] },
-  { href: "/relatorios", label: "Relatórios", icon: BarChart3 },
-  { href: "/configuracoes", label: "Configurações", icon: Settings, roles: ["ADMIN"] },
-].map((item) => ({
-  ...item,
-  roles: item.roles ?? ["ADMIN", "COMPRADOR", "VENDEDOR", "VIEWER"].filter((role) => !item.hideFor?.includes(role)),
-}));
-
-export function Sidebar({ pathname, role }: { pathname: string; role: string }) {
-  const mainItems = navItems.filter((item) => item.roles.includes(role) && item.href !== "/configuracoes");
-  const settingsItem = navItems.find((item) => item.href === "/configuracoes" && item.roles.includes(role));
-
+export function NavLinks({ pathname, role, onNavigate }: { pathname: string; role: Role; onNavigate?: () => void }) {
   return (
-    <aside
-      className="hidden w-64 shrink-0 flex-col md:flex"
-      style={{ background: "linear-gradient(180deg, #0f0a1e 0%, #130e28 60%, #0f0a1e 100%)" }}
-    >
-      {/* Logo */}
-      <div className="flex items-center gap-3 border-b border-white/8 px-5 py-5">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/20 ring-1 ring-indigo-400/20">
-          <Zap className="h-5 w-5 text-indigo-300" />
-        </div>
-        <div>
-          <p className="text-sm font-semibold text-white">OrçamentP</p>
-          <p className="text-[10px] text-indigo-400/60">Operações internas</p>
-        </div>
-      </div>
-
-      {/* Nav principal */}
-      <nav className="flex-1 px-3 py-4">
-        <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-widest text-indigo-400/40">Menu</p>
-        <div className="space-y-0.5">
-          {mainItems.map((item) => {
-            const active = pathname === item.href || (item.href !== "/" && pathname.startsWith(`${item.href}/`));
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
-                  active
-                    ? "bg-indigo-500/20 text-white"
-                    : "text-indigo-200/50 hover:bg-white/5 hover:text-indigo-100",
-                )}
-              >
-                <div
-                  className={cn(
-                    "flex h-7 w-7 items-center justify-center rounded-lg transition-all",
-                    active ? "bg-indigo-500/30" : "group-hover:bg-white/8",
-                  )}
-                >
-                  <item.icon
-                    className={cn("h-4 w-4", active ? "text-indigo-300" : "text-indigo-300/50 group-hover:text-indigo-200")}
-                  />
-                </div>
-                <span className="flex-1">{item.label}</span>
-                {active && <div className="h-1.5 w-1.5 rounded-full bg-indigo-400" />}
-              </Link>
-            );
-          })}
-        </div>
-      </nav>
-
-      {/* Configurações no rodapé */}
-      {settingsItem && (
-        <div className="border-t border-white/8 px-3 py-3">
-          <Link
-            href={settingsItem.href}
-            className={cn(
-              "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
-              pathname === settingsItem.href
-                ? "bg-indigo-500/20 text-white"
-                : "text-indigo-200/50 hover:bg-white/5 hover:text-indigo-100",
-            )}
-          >
-            <div
-              className={cn(
-                "flex h-7 w-7 items-center justify-center rounded-lg transition-all",
-                pathname === settingsItem.href ? "bg-indigo-500/30" : "group-hover:bg-white/8",
-              )}
-            >
-              <settingsItem.icon
-                className={cn(
-                  "h-4 w-4",
-                  pathname === settingsItem.href ? "text-indigo-300" : "text-indigo-300/50 group-hover:text-indigo-200",
-                )}
-              />
+    <>
+      {navGrupos.map((grupo) => {
+        const itens = grupo.itens.filter((item) => item.roles.includes(role));
+        if (!itens.length) return null;
+        return (
+          <div key={grupo.titulo ?? "inicio"} className="mb-4">
+            {grupo.titulo ? <p className="mb-1 px-3 text-xs font-medium text-[var(--muted-foreground)]">{grupo.titulo}</p> : null}
+            <div className="space-y-0.5">
+              {itens.map((item) => (
+                <NavItem key={item.href} {...item} active={ativo(pathname, item.href)} onNavigate={onNavigate} />
+              ))}
             </div>
-            {settingsItem.label}
-          </Link>
-        </div>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+function NavItem({
+  href,
+  label,
+  icon: Icon,
+  active,
+  onNavigate,
+}: {
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  active: boolean;
+  onNavigate?: () => void;
+}) {
+  return (
+    <Link
+      href={href}
+      onClick={onNavigate}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+        active
+          ? "bg-[var(--via)] text-[#3d3205]"
+          : "text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]",
       )}
+    >
+      <Icon className="h-[18px] w-[18px]" />
+      {label}
+    </Link>
+  );
+}
+
+export function Sidebar({ pathname, role, empresaNome }: { pathname: string; role: Role; empresaNome: string }) {
+  const config = navConfig.roles.includes(role) ? navConfig : null;
+  return (
+    <aside className="no-print hidden w-60 shrink-0 border-r bg-[var(--sidebar)] md:block">
+      <div className="sticky top-0 flex h-screen flex-col">
+      <Link href="/painel" className="px-5 pb-6 pt-5">
+        <Logo subtitle={empresaNome} />
+      </Link>
+      <nav className="flex-1 overflow-y-auto px-3" aria-label="Principal">
+        <NavLinks pathname={pathname} role={role} />
+      </nav>
+      {config ? (
+        <div className="border-t px-3 py-3">
+          <NavItem {...config} active={ativo(pathname, config.href)} />
+        </div>
+      ) : null}
+      </div>
     </aside>
   );
 }

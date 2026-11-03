@@ -1,15 +1,18 @@
-import { NextResponse } from "next/server";
-
-import { createClienteAction } from "@/lib/actions/clientes";
-import { auth } from "@/lib/auth";
+import { responder } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
+import { criarCliente } from "@/lib/services/cadastros";
+import { exigirContexto } from "@/lib/tenant";
 
 export async function GET() {
-  await auth();
-  return NextResponse.json(await prisma.cliente.findMany({ include: { _count: { select: { orcamentos: true } } }, orderBy: { nome: "asc" } }));
+  return responder(async () => {
+    const ctx = await exigirContexto("orcamentos");
+    return prisma.cliente.findMany({ where: { empresaId: ctx.empresaId }, orderBy: { nome: "asc" } });
+  });
 }
 
 export async function POST(request: Request) {
-  await createClienteAction(await request.json());
-  return NextResponse.json({ success: true });
+  return responder(async () => {
+    const ctx = await exigirContexto("orcamentos", "escrever");
+    return criarCliente(ctx, await request.json());
+  });
 }

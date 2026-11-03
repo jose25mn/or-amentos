@@ -1,46 +1,57 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
+import { Star } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { FieldError, Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { fornecedorSchema, type FornecedorInput } from "@/lib/validations/fornecedor";
+import { cn, erroDaResposta } from "@/lib/utils";
 
-const categorias = ["Materiais", "Serviços", "Equipamentos", "Tecnologia", "Outros"];
+export const categoriasFornecedor = ["Materiais", "Serviços", "Equipamentos", "Tecnologia", "Outros"];
+
+type Values = {
+  nome: string;
+  cnpj: string;
+  telefone: string;
+  email: string;
+  categoria: string;
+  prazoMedioDias: string;
+  avaliacao: number;
+  observacoes: string;
+  ativo: boolean;
+};
 
 export function FornecedorForm({
   fornecedor,
   compact,
   onSuccess,
 }: {
-  fornecedor?: Partial<FornecedorInput> & { id: string };
+  fornecedor?: Partial<Omit<Values, "prazoMedioDias" | "avaliacao">> & { id: string; prazoMedioDias?: number | null; avaliacao?: number | null };
   compact?: boolean;
-  onSuccess?: () => void;
+  onSuccess?: (criado?: { id: string; nome: string }) => void;
 }) {
   const router = useRouter();
-  const form = useForm<FornecedorInput>({
-    resolver: zodResolver(fornecedorSchema) as never,
-    mode: "onChange",
+  const form = useForm<Values>({
     defaultValues: {
       nome: fornecedor?.nome ?? "",
       cnpj: fornecedor?.cnpj ?? "",
       telefone: fornecedor?.telefone ?? "",
       email: fornecedor?.email ?? "",
       categoria: fornecedor?.categoria ?? "",
-      prazoMedioDias: fornecedor?.prazoMedioDias ?? null,
+      prazoMedioDias: fornecedor?.prazoMedioDias != null ? String(fornecedor.prazoMedioDias) : "",
       avaliacao: fornecedor?.avaliacao ?? 3,
       observacoes: fornecedor?.observacoes ?? "",
       ativo: fornecedor?.ativo ?? true,
     },
   });
+  const avaliacao = form.watch("avaliacao");
 
-  async function onSubmit(values: FornecedorInput) {
+  async function onSubmit(values: Values) {
     const response = await fetch(fornecedor ? `/api/fornecedores/${fornecedor.id}` : "/api/fornecedores", {
       method: fornecedor ? "PUT" : "POST",
       headers: { "Content-Type": "application/json" },
@@ -48,41 +59,35 @@ export function FornecedorForm({
     });
 
     if (!response.ok) {
-      toast.error("Não foi possível salvar o fornecedor.");
+      toast.error(await erroDaResposta(response, "Não foi possível salvar o fornecedor."));
       return;
     }
 
-    toast.success(fornecedor ? "Fornecedor atualizado." : "Fornecedor criado.");
-    onSuccess?.();
+    const criado = fornecedor ? undefined : ((await response.json()) as { id: string; nome: string });
+    toast.success(fornecedor ? "Fornecedor salvo." : "Fornecedor cadastrado.");
+    onSuccess?.(criado);
     if (!compact) {
       router.push("/fornecedores");
       router.refresh();
     }
   }
 
+  const span = compact ? "" : "sm:col-span-2";
+
   return (
-    <form className={`grid gap-4 ${compact ? "" : "md:grid-cols-2"}`} onSubmit={form.handleSubmit(onSubmit)}>
-      <div className={compact ? "" : "md:col-span-2"}>
-        <Label required>Nome</Label>
-        <Input {...form.register("nome")} />
+    <form className={cn("grid gap-4", !compact && "sm:grid-cols-2")} onSubmit={form.handleSubmit(onSubmit)}>
+      <div className={span}>
+        <Label htmlFor="for-nome" required>
+          Nome
+        </Label>
+        <Input id="for-nome" aria-invalid={!!form.formState.errors.nome} {...form.register("nome", { required: "Informe o nome" })} />
+        <FieldError message={form.formState.errors.nome?.message} />
       </div>
       <div>
-        <Label>CNPJ</Label>
-        <Input {...form.register("cnpj")} />
-      </div>
-      <div>
-        <Label>Telefone</Label>
-        <Input {...form.register("telefone")} />
-      </div>
-      <div>
-        <Label>E-mail</Label>
-        <Input type="email" {...form.register("email")} />
-      </div>
-      <div>
-        <Label>Categoria</Label>
-        <Select {...form.register("categoria")}>
-          <option value="">Selecione</option>
-          {categorias.map((categoria) => (
+        <Label htmlFor="for-cat">Categoria</Label>
+        <Select id="for-cat" {...form.register("categoria")}>
+          <option value="">Sem categoria</option>
+          {categoriasFornecedor.map((categoria) => (
             <option key={categoria} value={categoria}>
               {categoria}
             </option>
@@ -90,20 +95,50 @@ export function FornecedorForm({
         </Select>
       </div>
       <div>
-        <Label>Prazo médio (dias)</Label>
-        <Input type="number" {...form.register("prazoMedioDias", { valueAsNumber: true })} />
+        <Label htmlFor="for-tel">Telefone</Label>
+        <Input id="for-tel" inputMode="tel" {...form.register("telefone")} />
       </div>
-      <div>
-        <Label>Avaliação (1-5)</Label>
-        <Input type="number" min={1} max={5} {...form.register("avaliacao", { valueAsNumber: true })} />
-      </div>
-      <div className={compact ? "" : "md:col-span-2"}>
-        <Label>Observações</Label>
-        <Textarea {...form.register("observacoes")} />
-      </div>
-      <div className={compact ? "" : "md:col-span-2"}>
+      {!compact ? (
+        <>
+          <div>
+            <Label htmlFor="for-cnpj">CNPJ</Label>
+            <Input id="for-cnpj" {...form.register("cnpj")} />
+          </div>
+          <div>
+            <Label htmlFor="for-email">E-mail</Label>
+            <Input id="for-email" type="email" {...form.register("email")} />
+          </div>
+          <div>
+            <Label htmlFor="for-prazo">Prazo médio de entrega (dias)</Label>
+            <Input id="for-prazo" type="number" min={0} {...form.register("prazoMedioDias")} />
+          </div>
+          <div>
+            <span className="mb-1.5 block text-sm font-medium">Avaliação</span>
+            <div className="flex h-10 items-center gap-1" role="radiogroup" aria-label="Avaliação">
+              {[1, 2, 3, 4, 5].map((nota) => (
+                <button
+                  key={nota}
+                  type="button"
+                  role="radio"
+                  aria-checked={avaliacao === nota}
+                  aria-label={`${nota} de 5`}
+                  onClick={() => form.setValue("avaliacao", nota)}
+                  className="rounded p-0.5 text-[#C9961A]"
+                >
+                  <Star className={cn("h-5 w-5", nota <= avaliacao && "fill-current")} />
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className={span}>
+            <Label htmlFor="for-obs">Observações</Label>
+            <Textarea id="for-obs" {...form.register("observacoes")} />
+          </div>
+        </>
+      ) : null}
+      <div className={span}>
         <Button type="submit" disabled={form.formState.isSubmitting}>
-          {form.formState.isSubmitting ? "Salvando..." : "Salvar fornecedor"}
+          {form.formState.isSubmitting ? "Salvando…" : fornecedor ? "Salvar fornecedor" : "Cadastrar fornecedor"}
         </Button>
       </div>
     </form>

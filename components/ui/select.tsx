@@ -1,19 +1,14 @@
+import * as React from "react";
+
+import { fieldClasses } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
-export function Select({
-  className,
-  children,
-  ...props
-}: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return (
-    <select
-      className={cn(
-        "h-11 w-full rounded-xl border bg-[var(--card)] px-3 text-sm outline-none transition focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--ring)]",
-        className,
-      )}
-      {...props}
-    >
+export const Select = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HTMLSelectElement>>(
+  ({ className, children, ...props }, ref) => (
+    <select ref={ref} className={cn(fieldClasses, "h-10 px-3 pr-8", className)} {...props}>
       {children}
     </select>
-  );
-}
+  ),
+);
+
+Select.displayName = "Select";

@@ -1,24 +1,33 @@
+import { Plus } from "lucide-react";
 import Link from "next/link";
 
-import { CompraTable } from "@/components/compras/CompraTable";
-import { Button } from "@/components/ui/button";
+import { ComprasLista } from "@/components/compras/ComprasLista";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { buttonClasses } from "@/components/ui/button";
 import { getCompras } from "@/lib/data";
-import { prisma } from "@/lib/prisma";
+import { contextoDaPagina, pode } from "@/lib/tenant";
+
+export const metadata = { title: "Compras e boletos" };
 
 export default async function ComprasPage() {
-  const [compras, fornecedores] = await Promise.all([
-    getCompras(),
-    prisma.fornecedor.findMany({ orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
-  ]);
+  const ctx = await contextoDaPagina("compras");
+  const compras = await getCompras(ctx.empresaId);
+  const podeEditar = pode(ctx.role, "compras", "escrever");
 
   return (
-    <div className="space-y-4">
-      <div className="flex justify-end">
-        <Link href="/compras/nova">
-          <Button>Nova compra</Button>
-        </Link>
-      </div>
-      <CompraTable compras={compras} fornecedores={fornecedores} />
-    </div>
+    <>
+      <PageHeader
+        title="Compras e boletos"
+        description="O que a empresa comprou, quando chega e quando vence."
+        actions={
+          podeEditar ? (
+            <Link href="/compras/nova" className={buttonClasses()}>
+              <Plus /> Registrar compra
+            </Link>
+          ) : null
+        }
+      />
+      <ComprasLista compras={compras} podeEditar={podeEditar} />
+    </>
   );
 }

@@ -1,24 +1,32 @@
-import { NextResponse } from "next/server";
-
-import { deleteClienteAction, updateClienteAction } from "@/lib/actions/clientes";
-import { auth } from "@/lib/auth";
+import { NaoEncontrado, responder } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
+import { atualizarCliente, excluirCliente } from "@/lib/services/cadastros";
+import { exigirContexto } from "@/lib/tenant";
 
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  await auth();
-  const { id } = await params;
-  const cliente = await prisma.cliente.findUnique({ where: { id } });
-  return NextResponse.json(cliente ?? null, { status: cliente ? 200 : 404 });
+type Params = { params: Promise<{ id: string }> };
+
+export async function GET(_request: Request, { params }: Params) {
+  return responder(async () => {
+    const ctx = await exigirContexto("orcamentos");
+    const { id } = await params;
+    const item = await prisma.cliente.findFirst({ where: { id, empresaId: ctx.empresaId } });
+    if (!item) throw new NaoEncontrado();
+    return item;
+  });
 }
 
-export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  await updateClienteAction(id, await request.json());
-  return NextResponse.json({ success: true });
+export async function PUT(request: Request, { params }: Params) {
+  return responder(async () => {
+    const ctx = await exigirContexto("orcamentos", "escrever");
+    const { id } = await params;
+    await atualizarCliente(ctx, id, await request.json());
+  });
 }
 
-export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  await deleteClienteAction(id);
-  return NextResponse.json({ success: true });
+export async function DELETE(_request: Request, { params }: Params) {
+  return responder(async () => {
+    const ctx = await exigirContexto("orcamentos", "escrever");
+    const { id } = await params;
+    await excluirCliente(ctx, id);
+  });
 }

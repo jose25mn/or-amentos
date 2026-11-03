@@ -1,92 +1,74 @@
-# OrcamentP
+# Talão
 
-Sistema interno em `Next.js 15` com `Prisma`, `PostgreSQL`, `NextAuth` e rotas de API no proprio app.
+SaaS de **orçamentos e compras** para pequenas empresas brasileiras (prestadores de serviço, oficinas, manutenção, comércio).
+
+- Monte orçamentos com itens, desconto, validade, garantia e prazos, com a logo da empresa.
+- Mande o link pelo WhatsApp ou e-mail. O cliente abre no celular, **aprova ou recusa sem criar conta**, e a equipe vê quando ele abriu e respondeu.
+- Baixe o orçamento em **PDF A4** (botão "Baixar PDF", usa a impressão do navegador).
+- Controle compras, entregas e **boletos**: o painel mostra o que vence na semana e manda e-mail para quem cuida das compras.
+- **Multi-empresa**: cada empresa se cadastra sozinha em `/cadastro`, com 14 dias de teste, e só enxerga os próprios dados.
+- Equipe com papéis: Administrador, Compras, Vendas e Só leitura.
+
+O nome, os preços dos planos e o contato comercial ficam em `lib/brand.ts`.
 
 ## Stack
 
-- `Next.js` App Router
-- `Prisma` + `PostgreSQL`
-- `NextAuth` com login por credenciais
-- `Resend` para alertas por e-mail
-- `Netlify Scheduled Functions` para disparo automatico dos alertas
+Next.js 15 (App Router) · Prisma 6 (sem engine nativa, via `@prisma/adapter-pg`) · PostgreSQL · Auth.js (NextAuth v5) · Tailwind 4 · Resend (e-mails).
 
-## Deploy recomendado para este repositorio
-
-Este projeto esta preparado para rodar na `Netlify` com banco `PostgreSQL` online, preferencialmente `Neon` ou `Supabase`.
-
-Segundo a documentacao oficial da Netlify, projetos `Next.js` modernos sao suportados com configuracao praticamente zero via OpenNext, incluindo `App Router`, `Route Handlers`, `Server Actions` e `Middleware`. A Netlify tambem oferece `Scheduled Functions` para jobs agendados.
-
-Fontes:
-
-- https://docs.netlify.com/frameworks/next-js/overview/
-- https://docs.netlify.com/functions/scheduled-functions/
-
-## Variaveis de ambiente
-
-Configure na Netlify:
-
-```env
-DATABASE_URL="postgresql://..."
-AUTH_SECRET="..."
-AUTH_URL="https://seu-site.netlify.app"
-CRON_SECRET="..."
-RESEND_API_KEY="re_..."
-EMAIL_FROM="sistema@seudominio.com"
-EMAIL_ADMIN="admin@seudominio.com"
-ALLOW_DESTRUCTIVE_SEED="false"
-```
-
-Notas:
-
-- `AUTH_URL` deve ser a URL final publica do projeto na Netlify.
-- `ALLOW_DESTRUCTIVE_SEED` deve continuar `false` em producao.
-- `RESEND_API_KEY`, `EMAIL_FROM` e `EMAIL_ADMIN` sao obrigatorios se voce quiser os alertas automaticos por e-mail.
-
-## Publicacao na Netlify
-
-1. Suba este projeto para um repositorio Git.
-2. Crie ou conecte um banco PostgreSQL online.
-3. Importe o repositorio na Netlify.
-4. Configure as variaveis de ambiente.
-5. Faca o primeiro deploy.
-6. Rode as migrations no banco online:
+## Rodando local
 
 ```bash
+cp .env.example .env        # preencha DATABASE_URL e AUTH_SECRET
+npm install
+npx prisma migrate deploy   # aplica as migrations
+ALLOW_DESTRUCTIVE_SEED=true npm run prisma:seed   # opcional: dados de demonstração (APAGA TUDO)
+npm run dev
+```
+
+Contas do seed: `demo@talao.demo` / `demo1234` (admin), `vendas@friocerto.demo`, `compras@friocerto.demo` (mesma senha). Há uma segunda empresa (`outra@talao.demo`) só para conferir o isolamento.
+
+## Atualizando o servidor que já está no ar
+
+A migration `20261103120000_multi_empresa` **preserva os dados existentes**: cria uma empresa chamada "Minha empresa" (plano Equipe, sem bloqueio de teste) e vincula a ela todos os usuários, clientes, fornecedores, compras e orçamentos. Orçamentos antigos viram um item único com o valor total, e a numeração continua de onde parou.
+
+```bash
+# faça backup antes
+pg_dump "$DATABASE_URL" > backup-antes-multi-empresa.sql
+
+git pull
+npm install
 npx prisma migrate deploy
+npm run build
+# reinicie o processo (pm2 restart / systemctl restart / etc.)
 ```
 
-7. Se quiser popular ambiente de testes com dados demo, rode manualmente:
+Depois, entre como admin e ajuste o nome e a logo em **Configurações → Empresa**.
 
-```bash
-ALLOW_DESTRUCTIVE_SEED=true npx prisma db seed
-```
+## Variáveis de ambiente
 
-## Banco de dados
+| Variável | Para quê |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL |
+| `AUTH_SECRET` | `openssl rand -base64 32` |
+| `AUTH_URL` | URL pública final (ex.: `https://app.seudominio.com.br`) |
+| `CRON_SECRET` | protege `GET /api/alertas` (chame com `Authorization: Bearer <segredo>`) |
+| `RESEND_API_KEY`, `EMAIL_FROM` | e-mails de alerta e de aprovação do cliente (opcional) |
+| `ALLOW_DESTRUCTIVE_SEED` | deixe `false` em produção |
 
-O schema esta em [prisma/schema.prisma](./prisma/schema.prisma) e as migrations precisam ser versionadas junto com o projeto.
+Alertas diários: no VPS, agende no cron do sistema
+`0 11 * * * curl -s -H "Authorization: Bearer $CRON_SECRET" https://SEU_DOMINIO/api/alertas`
+(na Netlify/Vercel já existe o agendamento em `netlify/functions/alertas.ts` / `vercel.json`).
 
-Comandos uteis:
+## Antes de vender
 
-```bash
-npm run prisma:generate
-npm run prisma:migrate
-npm run prisma:migrate:deploy
-npm run prisma:seed
-```
+- **Domínio + HTTPS.** O link que vai para o cliente final precisa ser `https://` num domínio próprio.
+- **Cobrança.** Hoje o plano é trocado manualmente no banco (`Empresa.plano`) e o botão "Assinar" abre o WhatsApp de vendas. Próximo passo: integrar Asaas, Mercado Pago ou Stripe e atualizar `plano` por webhook.
+- **Recuperar senha** por e-mail (hoje o admin da empresa redefine criando de novo).
+- **Limite de tentativas** no login e no cadastro.
 
-## Alertas automaticos
+## Estrutura
 
-O job agendado da Netlify esta em [netlify/functions/alertas.ts](./netlify/functions/alertas.ts) com cron:
-
-```text
-0 8 * * *
-```
-
-Esse job reutiliza a mesma logica do endpoint [app/api/alertas/route.ts](./app/api/alertas/route.ts) via [lib/alertas.ts](./lib/alertas.ts).
-
-## Observacoes de producao
-
-- O build de producao deve passar antes do primeiro deploy.
-- O login de demonstracao so aparece fora de producao.
-- O seed demo e destrutivo e agora exige `ALLOW_DESTRUCTIVE_SEED=true`.
-- O arquivo `vercel.json` pode ser mantido, mas a Netlify usa `netlify.toml` e `netlify/functions`.
+- `lib/tenant.ts` — sessão + empresa + permissões por papel. Toda página usa `contextoDaPagina()` e toda API usa `exigirContexto()`.
+- `lib/services/*` — regras de escrita, sempre filtrando por `empresaId`.
+- `components/orcamentos/OrcamentoDocumento.tsx` — o documento do orçamento (painel, link público, PDF e landing).
+- `app/p/[token]` — página pública que o cliente recebe.

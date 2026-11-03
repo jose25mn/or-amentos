@@ -1,15 +1,18 @@
-import { NextResponse } from "next/server";
-
-import { createFornecedorAction } from "@/lib/actions/fornecedores";
-import { auth } from "@/lib/auth";
+import { responder } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
+import { criarFornecedor } from "@/lib/services/cadastros";
+import { exigirContexto } from "@/lib/tenant";
 
 export async function GET() {
-  await auth();
-  return NextResponse.json(await prisma.fornecedor.findMany({ include: { _count: { select: { compras: true } } }, orderBy: { nome: "asc" } }));
+  return responder(async () => {
+    const ctx = await exigirContexto("compras");
+    return prisma.fornecedor.findMany({ where: { empresaId: ctx.empresaId }, orderBy: { nome: "asc" } });
+  });
 }
 
 export async function POST(request: Request) {
-  await createFornecedorAction(await request.json());
-  return NextResponse.json({ success: true });
+  return responder(async () => {
+    const ctx = await exigirContexto("compras", "escrever");
+    return criarFornecedor(ctx, await request.json());
+  });
 }

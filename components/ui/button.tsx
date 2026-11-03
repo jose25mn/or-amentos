@@ -3,33 +3,36 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "default" | "outline" | "ghost" | "destructive" | "secondary";
+  variant?: "default" | "outline" | "ghost" | "destructive" | "secondary" | "link" | "success" | "dark";
   size?: "default" | "sm" | "lg" | "icon";
 };
 
-export function Button({
-  className,
+export function buttonClasses({
   variant = "default",
   size = "default",
-  ...props
-}: ButtonProps) {
-  return (
-    <button
-      className={cn(
-        "inline-flex items-center justify-center rounded-xl border text-sm font-medium transition-all disabled:cursor-not-allowed disabled:opacity-50",
-        variant === "default" &&
-          "border-transparent bg-gradient-to-br from-indigo-500 to-violet-600 px-4 py-2 text-white shadow-sm hover:opacity-90 hover:shadow-md hover:shadow-indigo-500/20",
-        variant === "outline" && "bg-transparent px-4 py-2 hover:bg-[var(--muted)]",
-        variant === "ghost" && "border-transparent px-4 py-2 hover:bg-[var(--muted)]",
-        variant === "destructive" &&
-          "border-transparent bg-gradient-to-br from-rose-500 to-red-600 px-4 py-2 text-white shadow-sm hover:opacity-90",
-        variant === "secondary" && "border-transparent bg-[var(--muted)] px-4 py-2 hover:opacity-80",
-        size === "sm" && "px-3 py-1.5 text-xs",
-        size === "lg" && "px-5 py-3",
-        size === "icon" && "h-10 w-10",
-        className,
-      )}
-      {...props}
-    />
+  className,
+}: Pick<ButtonProps, "variant" | "size" | "className"> = {}) {
+  return cn(
+    "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md border text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
+    variant === "default" &&
+      "border-transparent bg-[var(--primary)] text-[var(--primary-foreground)] hover:bg-[var(--primary-hover)]",
+    variant === "outline" &&
+      "border-[var(--border-strong)] bg-[var(--card)] text-[var(--foreground)] hover:bg-[var(--muted)]",
+    variant === "ghost" && "border-transparent text-[var(--foreground)] hover:bg-[var(--muted)]",
+    variant === "destructive" &&
+      "border-transparent bg-[var(--destructive)] text-white hover:opacity-90",
+    variant === "success" && "border-transparent bg-[#1E7A4C] text-white hover:bg-[#186640]",
+    variant === "dark" && "border-transparent bg-[#1A2233] text-white hover:bg-[#2A3448]",
+    variant === "secondary" && "border-transparent bg-[var(--muted)] text-[var(--foreground)] hover:bg-[var(--border)]",
+    variant === "link" && "border-0 px-0 text-[var(--primary)] underline-offset-4 hover:underline",
+    variant !== "link" && size === "default" && "h-10 px-4",
+    variant !== "link" && size === "sm" && "h-8 px-3 text-xs",
+    variant !== "link" && size === "lg" && "h-12 px-6 text-base",
+    variant !== "link" && size === "icon" && "h-9 w-9",
+    className,
   );
+}
+
+export function Button({ className, variant, size, type = "button", ...props }: ButtonProps) {
+  return <button type={type} className={buttonClasses({ variant, size, className })} {...props} />;
 }

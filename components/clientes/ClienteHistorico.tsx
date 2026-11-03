@@ -1,57 +1,55 @@
 import Link from "next/link";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { OrcamentoStatusBadge } from "@/components/orcamentos/OrcamentoStatusBadge";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { numeroDoc, STATUS_APROVADOS } from "@/lib/labels";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import type { OrcamentoRow } from "@/types";
 
 export function ClienteHistorico({ orcamentos }: { orcamentos: OrcamentoRow[] }) {
-  const total = orcamentos.length;
-  const aprovados = orcamentos.filter((item) => item.status === "APROVADO" || item.status === "CONCLUIDO" || item.status === "EM_EXECUCAO");
+  const aprovados = orcamentos.filter((item) => STATUS_APROVADOS.includes(item.status));
+  const decididos = orcamentos.filter((item) => STATUS_APROVADOS.includes(item.status) || item.status === "REPROVADO");
   const totalAprovado = aprovados.reduce((acc, item) => acc + item.valor, 0);
-  const ticketMedio = total ? orcamentos.reduce((acc, item) => acc + item.valor, 0) / total : 0;
-  const ultimo = orcamentos[0];
 
   return (
-    <div className="space-y-6">
-      <section className="grid gap-4 md:grid-cols-4">
-        <Stat title="Taxa de aprovação" value={`${total ? Math.round((aprovados.length / total) * 100) : 0}%`} />
-        <Stat title="Ticket médio" value={formatCurrency(ticketMedio)} />
-        <Stat title="Total aprovado" value={formatCurrency(totalAprovado)} />
-        <Stat title="Último orçamento" value={ultimo ? formatDate(ultimo.dataOrcamento) : "-"} />
-      </section>
-      <Card>
-        <CardHeader>
-          <CardTitle>Histórico completo</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {orcamentos.length ? (
-            orcamentos.map((orcamento) => (
-              <Link key={orcamento.id} href={`/orcamentos/${orcamento.id}`} className="block rounded-xl border p-4 hover:border-[var(--primary)]">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <p className="font-medium">{formatDate(orcamento.dataOrcamento)}</p>
-                    <p className="text-sm text-[var(--muted-foreground)]">{orcamento.status}</p>
-                  </div>
-                  <p className="font-semibold">{formatCurrency(orcamento.valor)}</p>
-                </div>
+    <div className="space-y-4">
+      <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-[10px] border bg-[var(--border)]">
+        <Stat rotulo="Orçamentos" valor={String(orcamentos.length)} />
+        <Stat rotulo="Aprovação" valor={decididos.length ? `${Math.round((aprovados.length / decididos.length) * 100)}%` : "—"} />
+        <Stat rotulo="Total aprovado" valor={formatCurrency(totalAprovado)} />
+      </dl>
+      {orcamentos.length ? (
+        <ul className="divide-y overflow-hidden rounded-[10px] border bg-[var(--card)]">
+          {orcamentos.map((item) => (
+            <li key={item.id}>
+              <Link href={`/orcamentos/${item.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-[var(--muted)]/60">
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">
+                    <span className="mr-2 font-display font-bold text-[var(--primary)] tabular">{numeroDoc(item.numero)}</span>
+                    {item.titulo}
+                  </span>
+                  <span className="block text-sm text-[var(--muted-foreground)] tabular">{formatDate(item.dataOrcamento)}</span>
+                </span>
+                <span className="flex shrink-0 flex-col items-end gap-1">
+                  <span className="font-semibold tabular">{formatCurrency(item.valor)}</span>
+                  <OrcamentoStatusBadge status={item.status} />
+                </span>
               </Link>
-            ))
-          ) : (
-            <p className="text-sm text-[var(--muted-foreground)]">Nenhum orçamento para este cliente.</p>
-          )}
-        </CardContent>
-      </Card>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <EmptyState title="Sem orçamentos para este cliente" />
+      )}
     </div>
   );
 }
 
-function Stat({ title, value }: { title: string; value: string }) {
+function Stat({ rotulo, valor }: { rotulo: string; valor: string }) {
   return (
-    <Card>
-      <CardContent className="space-y-2 p-4">
-        <p className="text-sm text-[var(--muted-foreground)]">{title}</p>
-        <p className="text-2xl font-semibold">{value}</p>
-      </CardContent>
-    </Card>
+    <div className="bg-[var(--card)] px-4 py-3">
+      <dt className="text-sm text-[var(--muted-foreground)]">{rotulo}</dt>
+      <dd className="mt-0.5 font-display text-xl font-bold tabular">{valor}</dd>
+    </div>
   );
 }

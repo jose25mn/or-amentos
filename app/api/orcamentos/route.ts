@@ -1,15 +1,18 @@
-import { NextResponse } from "next/server";
-
-import { createOrcamentoAction } from "@/lib/actions/orcamentos";
-import { auth } from "@/lib/auth";
+import { responder } from "@/lib/api";
 import { getOrcamentos } from "@/lib/data";
+import { criarOrcamento } from "@/lib/services/orcamentos";
+import { exigirContexto } from "@/lib/tenant";
 
 export async function GET() {
-  await auth();
-  return NextResponse.json(await getOrcamentos());
+  return responder(async () => {
+    const ctx = await exigirContexto("orcamentos");
+    return getOrcamentos(ctx.empresaId);
+  });
 }
 
 export async function POST(request: Request) {
-  await createOrcamentoAction(await request.json());
-  return NextResponse.json({ success: true });
+  return responder(async () => {
+    const ctx = await exigirContexto("orcamentos", "escrever");
+    return criarOrcamento(ctx, await request.json());
+  });
 }

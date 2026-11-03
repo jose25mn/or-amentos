@@ -1,24 +1,32 @@
-import { NextResponse } from "next/server";
-
-import { deleteFornecedorAction, updateFornecedorAction } from "@/lib/actions/fornecedores";
-import { auth } from "@/lib/auth";
+import { NaoEncontrado, responder } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
+import { atualizarFornecedor, excluirFornecedor } from "@/lib/services/cadastros";
+import { exigirContexto } from "@/lib/tenant";
 
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  await auth();
-  const { id } = await params;
-  const fornecedor = await prisma.fornecedor.findUnique({ where: { id } });
-  return NextResponse.json(fornecedor ?? null, { status: fornecedor ? 200 : 404 });
+type Params = { params: Promise<{ id: string }> };
+
+export async function GET(_request: Request, { params }: Params) {
+  return responder(async () => {
+    const ctx = await exigirContexto("compras");
+    const { id } = await params;
+    const item = await prisma.fornecedor.findFirst({ where: { id, empresaId: ctx.empresaId } });
+    if (!item) throw new NaoEncontrado();
+    return item;
+  });
 }
 
-export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  await updateFornecedorAction(id, await request.json());
-  return NextResponse.json({ success: true });
+export async function PUT(request: Request, { params }: Params) {
+  return responder(async () => {
+    const ctx = await exigirContexto("compras", "escrever");
+    const { id } = await params;
+    await atualizarFornecedor(ctx, id, await request.json());
+  });
 }
 
-export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  await deleteFornecedorAction(id);
-  return NextResponse.json({ success: true });
+export async function DELETE(_request: Request, { params }: Params) {
+  return responder(async () => {
+    const ctx = await exigirContexto("compras", "escrever");
+    const { id } = await params;
+    await excluirFornecedor(ctx, id);
+  });
 }

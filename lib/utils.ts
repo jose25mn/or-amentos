@@ -60,7 +60,44 @@ export function getInitials(name: string) {
     .join("");
 }
 
-export function formatDatetimeLocal(date?: Date | string | null) {
+export function formatDateInput(date?: Date | string | null) {
   if (!date) return "";
   return format(new Date(date), "yyyy-MM-dd");
+}
+
+export async function erroDaResposta(response: Response, padrao: string) {
+  try {
+    const body = (await response.json()) as { error?: string };
+    return body.error ?? padrao;
+  } catch {
+    return padrao;
+  }
+}
+
+export function formatQuantidade(value: number) {
+  return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 }).format(value);
+}
+
+/** Converte "1.234,56" ou "1234.56" para número. */
+export function parseNumeroBR(value: string) {
+  const limpo = value.trim().replace(/\s/g, "");
+  if (!limpo) return 0;
+  const normalizado = limpo.includes(",") ? limpo.replace(/\./g, "").replace(",", ".") : limpo;
+  const parsed = Number(normalizado);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+export function formatDateLong(value?: Date | string | null) {
+  if (!value) return "-";
+  return format(new Date(value), "d 'de' MMMM 'de' yyyy", { locale: ptBR });
+}
+
+/** "2026-11-03" → Date ao meio-dia UTC, para não virar o dia anterior no fuso do Brasil. */
+export function dataDoInput(value: string) {
+  return new Date(`${value.slice(0, 10)}T12:00:00.000Z`);
+}
+
+/** Verdadeiro se a data foi há menos de `ms` (padrão: 1 minuto). */
+export function aconteceuHaPouco(date: Date | null | undefined, ms = 60_000) {
+  return !!date && Date.now() - date.getTime() < ms;
 }

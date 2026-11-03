@@ -1,5 +1,7 @@
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  engineType      = "client"
+  previewFeatures = ["queryCompiler"]
 }
 
 datasource db {
@@ -12,6 +14,12 @@ enum Role {
   COMPRADOR
   VENDEDOR
   VIEWER
+}
+
+enum Plano {
+  TESTE
+  ESSENCIAL
+  EQUIPE
 }
 
 enum StatusCompra {
@@ -41,25 +49,56 @@ enum StatusOrcamento {
   CANCELADO
 }
 
+model Empresa {
+  id                     String   @id @default(cuid())
+  nome                   String
+  cnpj                   String?
+  telefone               String?
+  email                  String?
+  endereco               String?
+  cidade                 String?
+  logoUrl                String?
+  plano                  Plano    @default(TESTE)
+  testeAte               DateTime
+  validadeOrcamentoDias  Int      @default(15)
+  termosOrcamento        String?
+  proximoNumeroOrcamento Int      @default(1)
+  proximoNumeroCompra    Int      @default(1)
+  criadoEm               DateTime @default(now())
+  atualizadoEm           DateTime @updatedAt
+
+  usuarios     Usuario[]
+  fornecedores Fornecedor[]
+  clientes     Cliente[]
+  compras      Compra[]
+  orcamentos   Orcamento[]
+}
+
 model Usuario {
-  id                  String      @id @default(cuid())
-  nome                String
-  email               String      @unique
-  senhaHash           String
-  role                Role        @default(VIEWER)
-  ativo               Boolean     @default(true)
-  criadoEm            DateTime    @default(now())
-  atualizadoEm        DateTime    @updatedAt
+  id           String   @id @default(cuid())
+  empresaId    String
+  empresa      Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  nome         String
+  email        String   @unique
+  senhaHash    String
+  role         Role     @default(VIEWER)
+  ativo        Boolean  @default(true)
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
 
   comprasCriadas      Compra[]    @relation("ComprasCriadas")
   orcamentosCriados   Orcamento[] @relation("OrcamentosCriados")
   orcamentosAprovados Orcamento[] @relation("OrcamentosAprovados")
+
+  @@index([empresaId])
 }
 
 model Fornecedor {
   id             String   @id @default(cuid())
+  empresaId      String
+  empresa        Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   nome           String
-  cnpj           String?  @unique
+  cnpj           String?
   telefone       String?
   email          String?
   categoria      String?
@@ -71,58 +110,105 @@ model Fornecedor {
   atualizadoEm   DateTime @updatedAt
 
   compras Compra[]
+
+  @@unique([empresaId, cnpj])
+  @@index([empresaId])
 }
 
 model Cliente {
   id           String   @id @default(cuid())
+  empresaId    String
+  empresa      Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   nome         String
   cnpj         String?
   telefone     String?
   email        String?
+  endereco     String?
   observacoes  String?
   ativo        Boolean  @default(true)
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
 
   orcamentos Orcamento[]
+
+  @@index([empresaId])
 }
 
 model Compra {
-  id               String          @id @default(cuid())
+  id               String         @id @default(cuid())
+  empresaId        String
+  empresa          Empresa        @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  numero           Int
+  descricao        String?
   fornecedorId     String
-  fornecedor       Fornecedor      @relation(fields: [fornecedorId], references: [id])
+  fornecedor       Fornecedor     @relation(fields: [fornecedorId], references: [id])
   dataCompra       DateTime
   prazoEntrega     DateTime?
-  status           StatusCompra    @default(PENDENTE)
+  status           StatusCompra   @default(PENDENTE)
   formaPagamento   FormaPagamento
   vencimentoBoleto DateTime?
-  valor            Decimal         @db.Decimal(10, 2)
+  pagoEm           DateTime?
+  valor            Decimal        @db.Decimal(12, 2)
   observacoes      String?
   criadoPorId      String
-  criadoPor        Usuario         @relation("ComprasCriadas", fields: [criadoPorId], references: [id])
-  criadoEm         DateTime        @default(now())
-  atualizadoEm     DateTime        @updatedAt
+  criadoPor        Usuario        @relation("ComprasCriadas", fields: [criadoPorId], references: [id])
+  criadoEm         DateTime       @default(now())
+  atualizadoEm     DateTime       @updatedAt
+
+  @@unique([empresaId, numero])
+  @@index([empresaId, dataCompra])
 }
 
 model Orcamento {
   id                String          @id @default(cuid())
+  empresaId         String
+  empresa           Empresa         @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  numero            Int
+  titulo            String
   clienteId         String
   cliente           Cliente         @relation(fields: [clienteId], references: [id])
   dataOrcamento     DateTime        @default(now())
-  valor             Decimal         @db.Decimal(10, 2)
+  validoAte         DateTime?
+  subtotal          Decimal         @default(0) @db.Decimal(12, 2)
+  desconto          Decimal         @default(0) @db.Decimal(12, 2)
+  valor             Decimal         @db.Decimal(12, 2)
   formaPagamento    FormaPagamento
   temGarantia       Boolean         @default(false)
   prazoGarantiaDias Int?
   prazoIniciarDias  Int?
   prazoEntregarDias Int?
   oQueEstaIncluso   String?
+  condicoes         String?
   status            StatusOrcamento @default(EM_ANALISE)
   aprovadoPorId     String?
   aprovadoPor       Usuario?        @relation("OrcamentosAprovados", fields: [aprovadoPorId], references: [id])
   dataAprovacao     DateTime?
+  tokenPublico      String          @unique @default(cuid())
+  visualizadoEm     DateTime?
+  respostaCliente   String?
+  respostaNome      String?
+  respostaEm        DateTime?
   criadoPorId       String
   criadoPor         Usuario         @relation("OrcamentosCriados", fields: [criadoPorId], references: [id])
   observacoes       String?
   criadoEm          DateTime        @default(now())
   atualizadoEm      DateTime        @updatedAt
+
+  itens ItemOrcamento[]
+
+  @@unique([empresaId, numero])
+  @@index([empresaId, dataOrcamento])
+}
+
+model ItemOrcamento {
+  id            String    @id @default(cuid())
+  orcamentoId   String
+  orcamento     Orcamento @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+  ordem         Int       @default(0)
+  descricao     String
+  unidade       String?
+  quantidade    Decimal   @db.Decimal(12, 3)
+  valorUnitario Decimal   @db.Decimal(12, 2)
+
+  @@index([orcamentoId])
 }
